@@ -7,7 +7,7 @@ async function ShopContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  return <PublicStorefront slug={slug} />;
+  return <PublicStorefront key={slug} slug={slug} />;
 }
 
 export default function ShopPage({

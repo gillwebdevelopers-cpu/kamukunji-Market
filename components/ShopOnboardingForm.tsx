@@ -25,8 +25,8 @@ function getErrorMessage(error: unknown): string {
 export default function ShopOnboardingForm() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
-  const [backgroundColor, setBackgroundColor] = useState("#f7f5ef");
-  const [accentColor, setAccentColor] = useState("#176b45");
+  const [backgroundColor, setBackgroundColor] = useState("#F8FAFC");
+  const [accentColor, setAccentColor] = useState("#F59E0B");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 

@@ -2,8 +2,8 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0b192c;
 }
 
 @theme inline {
@@ -13,17 +13,109 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@keyframes drawer-up {
+  from {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.bg-\[\#f7f5ef\] {
+  background-color: #f8fafc;
+}
+
+.bg-\[\#fffefa\] {
+  background-color: #ffffff;
+}
+
+.bg-\[\#101713\] {
+  background-color: #0b192c;
+}
+
+.bg-\[\#edf5ef\],
+.bg-\[\#f1f8f3\],
+.bg-\[\#fff8ed\] {
+  background-color: #fffbeb;
+}
+
+.bg-\[\#f1f0eb\],
+.bg-\[\#e6ecdf\] {
+  background-color: #f1f5f9;
+}
+
+.bg-\[\#f3dfc5\] {
+  background-color: #fef3c7;
+}
+
+.bg-\[\#176b45\] {
+  background-color: #0b192c;
+}
+
+.hover\:bg-\[\#fbfaf6\]:hover {
+  background-color: #f8fafc;
+}
+
+.hover\:bg-\[\#115638\]:hover {
+  background-color: #132a44;
+}
+
+.text-\[\#176b45\] {
+  color: #0b192c;
+}
+
+.text-\[\#20251f\] {
+  color: #0b192c;
+}
+
+.text-\[\#253128\],
+.text-\[\#343c36\],
+.text-\[\#566057\] {
+  color: #334155;
+}
+
+.text-\[\#c36c37\] {
+  color: #b45309;
+}
+
+.text-\[\#68716a\] {
+  color: #64748b;
+}
+
+.text-\[\#a6652e\] {
+  color: #b45309;
+}
+
+.text-\[\#804514\] {
+  color: #92400e;
+}
+
+.text-\[\#f1b287\] {
+  color: #f59e0b;
+}
+
+.border-\[\#e9e4d8\],
+.border-\[\#deded6\],
+.border-\[\#ece9e1\],
+.border-\[\#d6d3c9\] {
+  border-color: #e2e8f0;
+}
+
+.border-\[\#f0c798\] {
+  border-color: #fcd34d;
+}
+
+.accent-\[\#176b45\] {
+  accent-color: #f59e0b;
 }
 
 .kamukunji-map-pin {
@@ -37,7 +129,7 @@ body {
   height: 20px;
   border: 3px solid white;
   border-radius: 50% 50% 50% 0;
-  background: #176b45;
+  background: #0b192c;
   box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
   transform: rotate(-45deg);
 }
@@ -47,6 +139,6 @@ body {
 }
 
 .leaflet-popup-content a {
-  color: #176b45;
+  color: #0b192c;
   font-weight: 600;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import ReviewSection from "@/components/ReviewSection";
 
 type Shop = {
   id: string;
@@ -72,6 +73,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           "id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,verification_status,in_stock",
         )
         .eq("shop_id", data.id)
+        .eq("verification_status", "approved")
         .order("created_at", { ascending: false });
       if (productError) throw productError;
       if (!active) return;
@@ -107,6 +109,12 @@ export default function PublicStorefront({ slug }: { slug: string }) {
               );
             } else {
               const nextProduct = payload.new as Product;
+              if (nextProduct.verification_status !== "approved") {
+                setProducts((current) =>
+                  current.filter((product) => product.id !== nextProduct.id),
+                );
+                return;
+              }
               setProducts((current) => {
                 const exists = current.some((product) => product.id === nextProduct.id);
                 return exists
@@ -164,8 +172,8 @@ export default function PublicStorefront({ slug }: { slug: string }) {
     );
   }
 
-  const background = isColor(shop.theme_config?.backgroundColor, "#f7f5ef");
-  const accent = isColor(shop.theme_config?.accentColor, "#176b45");
+  const background = isColor(shop.theme_config?.backgroundColor, "#f8fafc");
+  const accent = isColor(shop.theme_config?.accentColor, "#F59E0B");
 
   return (
     <main
@@ -173,7 +181,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       style={{ backgroundColor: background }}
     >
       <div className="mx-auto max-w-5xl">
-        <section className="mt-10 overflow-hidden rounded-[2rem] bg-white/80 shadow-sm">
+        <section className="mt-10 overflow-hidden rounded-[2rem] bg-white shadow-sm">
           <div className="p-7 sm:p-12">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
@@ -208,8 +216,8 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           </div>
           <div className="px-7 pb-7 sm:px-12 sm:pb-12">
             <div
-              className="rounded-2xl p-6 text-white sm:p-8"
-              style={{ backgroundColor: accent }}
+              className="rounded-2xl border-2 bg-[#0B192C] p-6 text-white sm:p-8"
+              style={{ borderColor: accent }}
             >
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-white/75">
                 Find our stall
@@ -236,6 +244,10 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           </div>
         </section>
 
+        <div className="mt-8">
+          <ReviewSection key={shop.id} target="shop" targetId={shop.id} />
+        </div>
+
         <section className="mt-10">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -247,25 +259,27 @@ export default function PublicStorefront({ slug }: { slug: string }) {
             <p className="text-sm text-[#68716a]">{products.length} products</p>
           </div>
           {products.length === 0 ? (
-            <p className="mt-5 rounded-2xl bg-white/80 p-6 text-sm text-[#68716a]">
+            <p className="mt-5 rounded-2xl bg-white p-6 text-sm text-[#68716a]">
               This shop hasn’t added products yet.
             </p>
           ) : (
             <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
                 <article key={product.id} className="overflow-hidden rounded-2xl bg-white shadow-sm">
-                  {product.images?.[0] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={product.images[0]}
-                      alt={product.title}
-                      className="aspect-[4/3] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[4/3] items-center justify-center bg-white text-sm text-[#68716a]">
-                      No photo available
-                    </div>
-                  )}
+                  <Link href={`/product/${product.id}`} className="block">
+                    {product.images?.[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={product.images[0]}
+                        alt={product.title}
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex aspect-[4/3] items-center justify-center bg-white text-sm text-[#68716a]">
+                        No photo available
+                      </div>
+                    )}
+                  </Link>
                   <div className="p-5">
                     <div className="flex flex-wrap gap-2">
                       {!product.in_stock && (
@@ -279,7 +293,11 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-3 text-lg font-semibold text-[#20251f]">{product.title}</h3>
+                    <h3 className="mt-3 text-lg font-semibold text-[#20251f]">
+                      <Link href={`/product/${product.id}`} className="hover:underline">
+                        {product.title}
+                      </Link>
+                    </h3>
                     <p className="mt-1 text-sm text-[#68716a]">{product.category}</p>
                     <p className="mt-4 font-semibold text-[#176b45]">
                       KES {Number(product.retail_price).toLocaleString()}
@@ -298,7 +316,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       {isOwner && (
         <Link
           href="/dashboard"
-          className="fixed bottom-24 right-4 z-30 rounded-full bg-[#176b45] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#115638] md:bottom-6 md:right-6"
+          className="fixed bottom-20 right-4 z-30 rounded-full bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 sm:right-6"
         >
           Edit in Store Dashboard
         </Link>

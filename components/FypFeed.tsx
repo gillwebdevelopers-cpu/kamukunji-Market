@@ -120,7 +120,7 @@ function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
   );
 }
 
-export default function FypFeed() {
+export default function FypFeed({ videoId = "" }: { videoId?: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [loading, setLoading] = useState(true);
@@ -176,10 +176,23 @@ export default function FypFeed() {
   const feedProducts = products.filter(
     (product) => shopById.has(product.shop_id) && product.verification_status === "approved",
   );
+  const requestedProduct = feedProducts.find((product) => product.id === videoId);
+  const orderedFeedProducts = requestedProduct
+    ? [requestedProduct, ...feedProducts.filter((product) => product.id !== videoId)]
+    : feedProducts;
+
+  useEffect(() => {
+    if (requestedProduct) {
+      document.getElementById(`fyp-${videoId}`)?.scrollIntoView({
+        block: "start",
+        behavior: "smooth",
+      });
+    }
+  }, [feedProducts.length, requestedProduct, videoId]);
 
   if (loading) {
     return (
-      <main className="flex min-h-[calc(100dvh-9rem)] items-center justify-center bg-[#101713] text-white">
+      <main className="flex min-h-[calc(100dvh-12rem)] items-center justify-center bg-[#0B192C] text-white md:min-h-[calc(100dvh-9rem)]">
         Loading market videos…
       </main>
     );
@@ -187,12 +200,12 @@ export default function FypFeed() {
 
   if (error || feedProducts.length === 0) {
     return (
-      <main className="flex min-h-[calc(100dvh-9rem)] flex-col items-center justify-center gap-3 bg-[#101713] px-5 text-center text-white">
+      <main className="flex min-h-[calc(100dvh-12rem)] flex-col items-center justify-center gap-3 bg-[#0B192C] px-5 text-center text-white md:min-h-[calc(100dvh-9rem)]">
         <h1 className="text-2xl font-semibold">Kamukunji FYP</h1>
         <p className="max-w-md text-sm text-white/70">
           {error || "No approved product videos are available yet. Check back soon."}
         </p>
-        <Link href="/shops" className="font-semibold text-[#f1b287] hover:underline">
+        <Link href="/shops" className="font-semibold text-amber-300 hover:underline">
           Explore all stalls
         </Link>
       </main>
@@ -200,13 +213,14 @@ export default function FypFeed() {
   }
 
   return (
-    <main className="h-[calc(100dvh-9rem)] snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-[#101713] md:h-[calc(100dvh-4.25rem)]">
-      {feedProducts.map((product) => {
+    <main className="h-[calc(100dvh-12rem)] snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-[#0B192C] md:h-[calc(100dvh-9rem)]">
+      {orderedFeedProducts.map((product) => {
         const shop = shopById.get(product.shop_id);
         return shop ? (
           <div
             key={product.id}
-            className="h-full min-h-[calc(100dvh-9rem)] snap-start snap-always md:min-h-[calc(100dvh-4.25rem)]"
+            id={`fyp-${product.id}`}
+            className="h-full min-h-[calc(100dvh-12rem)] snap-start snap-always md:min-h-[calc(100dvh-9rem)]"
           >
             <VideoSlide product={product} shop={shop} />
           </div>
