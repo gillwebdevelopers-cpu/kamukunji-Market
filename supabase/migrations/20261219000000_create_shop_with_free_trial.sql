@@ -1,5 +1,180 @@
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '',
+  phone_number text not null default '',
+  role text not null default 'buyer'
+    check (role in ('buyer', 'buyer_seller')),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create table if not exists public.shops (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  slug text not null,
+  street text not null,
+  building_name text not null,
+  floor_number text not null,
+  stall_number text not null,
+  theme_config jsonb not null
+    default '{"backgroundColor":"#f7f5ef","accentColor":"#176b45"}'::jsonb,
+  is_physically_open boolean not null default false,
+  subscription_expires_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  constraint shops_slug_unique unique (slug),
+  constraint shops_name_not_blank check (length(btrim(name)) >= 2),
+  constraint shops_slug_format check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
+);
+
+create table if not exists public.platform_settings (
+  id smallint primary key,
+  free_shops_remaining integer not null default 0
+    check (free_shops_remaining >= 0),
+  free_trial_days integer not null default 30
+    check (free_trial_days >= 0),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+insert into public.platform_settings (
+  id,
+  free_shops_remaining,
+  free_trial_days
+) values (
+  1,
+  100,
+  30
+) on conflict (id) do nothing;
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  new.updated_at = timezone('utc', now());
+  return new;
+end;
+$$;
+
+drop trigger if exists set_profiles_updated_at on public.profiles;
+create trigger set_profiles_updated_at
+before update on public.profiles
+for each row execute function public.set_updated_at();
+
+drop trigger if exists set_shops_updated_at on public.shops;
+create trigger set_shops_updated_at
+before update on public.shops
+for each row execute function public.set_updated_at();
+
+drop trigger if exists set_platform_settings_updated_at on public.platform_settings;
+create trigger set_platform_settings_updated_at
+before update on public.platform_settings
+for each row execute function public.set_updated_at();
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  account_role text;
+begin
+  account_role := case
+    when coalesce(new.raw_user_meta_data ->> 'role', '') = 'buyer_seller'
+      then 'buyer_seller'
+    else 'buyer'
+  end;
+
+  insert into public.profiles (id, full_name, phone_number, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.raw_user_meta_data ->> 'phone_number', ''),
+    account_role
+  )
+  on conflict (id) do update
+  set
+    full_name = excluded.full_name,
+    phone_number = excluded.phone_number,
+    role = excluded.role;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_user();
+
 create unique index if not exists shops_slug_unique_idx
-onublic.shops (slug);
+on public.shops (slug);
+
+alter table public.profiles enable row level security;
+alter table public.shops enable row level security;
+alter table public.platform_settings enable row level security;
+
+drop policy if exists "Profiles are viewable by owner" on public.profiles;
+create policy "Profiles are viewable by owner"
+on public.profiles for select
+to authenticated
+using (auth.uid() = id);
+
+drop policy if exists "Profiles can be inserted by owner" on public.profiles;
+create policy "Profiles can be inserted by owner"
+on public.profiles for insert
+to authenticated
+with check (auth.uid() = id);
+
+drop policy if exists "Profiles can be updated by owner" on public.profiles;
+create policy "Profiles can be updated by owner"
+on public.profiles for update
+to authenticated
+using (auth.uid() = id)
+with check (auth.uid() = id);
+
+drop policy if exists "Shops are publicly viewable" on public.shops;
+create policy "Shops are publicly viewable"
+on public.shops for select
+to anon, authenticated
+using (true);
+
+drop policy if exists "Shop owners can insert their shops" on public.shops;
+create policy "Shop owners can insert their shops"
+on public.shops for insert
+to authenticated
+with check (auth.uid() = owner_id);
+
+drop policy if exists "Shop owners can update their shops" on public.shops;
+create policy "Shop owners can update their shops"
+on public.shops for update
+to authenticated
+using (auth.uid() = owner_id)
+with check (auth.uid() = owner_id);
+
+drop policy if exists "Shop owners can delete their shops" on public.shops;
+create policy "Shop owners can delete their shops"
+on public.shops for delete
+to authenticated
+using (auth.uid() = owner_id);
+
+drop policy if exists "Platform settings are viewable by authenticated users" on public.platform_settings;
+create policy "Platform settings are viewable by authenticated users"
+on public.platform_settings for select
+to authenticated
+using (true);
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.shops to authenticated;
+grant select on public.shops to anon;
+grant select on public.platform_settings to authenticated;
 
 create or replace function public.create_shop_with_free_trial(
   p_name text,
