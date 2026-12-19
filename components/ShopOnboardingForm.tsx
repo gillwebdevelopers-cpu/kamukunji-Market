@@ -5,6 +5,23 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+function getErrorMessage(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+
+  try {
+    return JSON.stringify(error) ?? String(error);
+  } catch {
+    return String(error);
+  }
+}
+
 export default function ShopOnboardingForm() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
@@ -106,11 +123,8 @@ export default function ShopOnboardingForm() {
       }
       router.push("/dashboard");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Could not create your storefront. Please try again.",
-      );
+      console.error("Shop creation failed:", submitError);
+      setError(getErrorMessage(submitError));
     } finally {
       setBusy(false);
     }

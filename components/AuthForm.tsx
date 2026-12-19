@@ -11,6 +11,23 @@ type AuthFormProps = {
 
 type AccountRole = "buyer" | "buyer_seller";
 
+function getErrorMessage(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+
+  try {
+    return JSON.stringify(error) ?? String(error);
+  } catch {
+    return String(error);
+  }
+}
+
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const isSignup = mode === "signup";
@@ -86,11 +103,8 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
       router.push(accountRole === "buyer_seller" ? "/onboarding/shop" : "/dashboard");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Something went wrong. Please try again.",
-      );
+      console.error("Authentication request failed:", submitError);
+      setError(getErrorMessage(submitError));
     } finally {
       setBusy(false);
     }
