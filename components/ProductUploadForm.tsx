@@ -179,12 +179,17 @@ export default function ProductUploadForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (submitError) {
-      console.error("Product upload failed:", submitError);
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Could not publish the product. Please try again.",
-      );
+      const errorDetails = submitError as {
+        message?: string;
+        error_description?: string;
+      } | null;
+      const errorMessage =
+        errorDetails?.message ||
+        errorDetails?.error_description ||
+        JSON.stringify(submitError) ||
+        String(submitError);
+      console.error("Product upload failed:", errorMessage);
+      setError(errorMessage);
     } finally {
       setBusy(false);
     }
