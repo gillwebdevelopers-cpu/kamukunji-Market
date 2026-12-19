@@ -19,12 +19,25 @@ type Shop = {
   is_physically_open: boolean;
 };
 
+type Product = {
+  id: string;
+  title: string;
+  category: string;
+  retail_price: number;
+  wholesale_price: number;
+  minimum_order_quantity: number;
+  images: string[];
+  verification_status: string;
+  in_stock: boolean;
+};
+
 function isColor(value: string | undefined, fallback: string) {
   return value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 }
 
 export default function PublicStorefront({ slug }: { slug: string }) {
   const [shop, setShop] = useState<Shop | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -48,6 +61,17 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       }
 
       setShop(data as Shop);
+      const { data: productData, error: productError } = await supabase
+        .from("products")
+        .select(
+          "id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,verification_status,in_stock",
+        )
+        .eq("shop_id", data.id)
+        .order("created_at", { ascending: false });
+      if (productError) throw productError;
+      if (!active) return;
+      setProducts((productData ?? []) as Product[]);
+
       channel = supabase
         .channel(`public-shop-${data.id}`)
         .on(
@@ -60,6 +84,31 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           },
           (payload) => {
             if (active) setShop((current) => ({ ...current!, ...payload.new } as Shop));
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "products",
+            filter: `shop_id=eq.${data.id}`,
+          },
+          (payload) => {
+            if (!active) return;
+            if (payload.eventType === "DELETE") {
+              setProducts((current) =>
+                current.filter((product) => product.id !== payload.old.id),
+              );
+            } else {
+              const nextProduct = payload.new as Product;
+              setProducts((current) => {
+                const exists = current.some((product) => product.id === nextProduct.id);
+                return exists
+                  ? current.map((product) => product.id === nextProduct.id ? nextProduct : product)
+                  : [nextProduct, ...current];
+              });
+            }
           },
         )
         .subscribe();
@@ -192,6 +241,65 @@ export default function PublicStorefront({ slug }: { slug: string }) {
               Shop URL: kamukunji.market/shop/{shop.slug}
             </p>
           </div>
+        </section>
+
+        <section className="mt-10">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#c36c37]">
+                Available from this shop
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold text-[#20251f]">Products</h2>
+            </div>
+            <p className="text-sm text-[#68716a]">{products.length} products</p>
+          </div>
+          {products.length === 0 ? (
+            <p className="mt-5 rounded-2xl bg-white/80 p-6 text-sm text-[#68716a]">
+              This shop hasn’t added products yet.
+            </p>
+          ) : (
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {products.map((product) => (
+                <article key={product.id} className="overflow-hidden rounded-2xl bg-white shadow-sm">
+                  {product.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={product.images[0]}
+                      alt={product.title}
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-[4/3] items-center justify-center bg-white text-sm text-[#68716a]">
+                      No photo available
+                    </div>
+                  )}
+                  <div className="p-5">
+                    <div className="flex flex-wrap gap-2">
+                      {!product.in_stock && (
+                        <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                          Out of Stock
+                        </span>
+                      )}
+                      {product.verification_status === "approved" && (
+                        <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
+                          Verified Video
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-3 text-lg font-semibold text-[#20251f]">{product.title}</h3>
+                    <p className="mt-1 text-sm text-[#68716a]">{product.category}</p>
+                    <p className="mt-4 font-semibold text-[#176b45]">
+                      KES {Number(product.retail_price).toLocaleString()}
+                    </p>
+                    <p className="mt-1 text-xs text-[#68716a]">
+                      Wholesale KES {Number(product.wholesale_price).toLocaleString()} · MOQ{" "}
+                      {product.minimum_order_quantity}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </main>

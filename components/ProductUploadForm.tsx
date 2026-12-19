@@ -1,0 +1,331 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
+const categories = [
+  "Household Plastics",
+  "Carpets & Beddings",
+  "Footwear & Bags",
+  "Electronics",
+  "Utensils",
+  "Stationery",
+  "Hardware",
+];
+
+type ShopOption = { id: string; name: string };
+
+export default function ProductUploadForm() {
+  const router = useRouter();
+  const [userId, setUserId] = useState("");
+  const [shop, setShop] = useState<ShopOption | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const photoPreviewsRef = useRef<string[]>([]);
+  const [video, setVideo] = useState<File | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkSeller() {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) {
+        router.replace("/login");
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", authData.user.id)
+        .maybeSingle();
+      if (profileError) throw profileError;
+      if (profile?.role !== "buyer_seller") {
+        router.replace("/dashboard");
+        return;
+      }
+
+      const { data: shopData, error: shopError } = await supabase
+        .from("shops")
+        .select("id,name")
+        .eq("owner_id", authData.user.id)
+        .limit(1)
+        .maybeSingle();
+      if (shopError) throw shopError;
+      if (!active) return;
+
+      if (!shopData) {
+        router.replace("/onboarding/shop");
+        return;
+      }
+      setUserId(authData.user.id);
+      setShop(shopData as ShopOption);
+      setLoading(false);
+    }
+
+    checkSeller().catch((checkError: unknown) => {
+      if (active) {
+        setError(
+          checkError instanceof Error
+            ? checkError.message
+            : "Could not verify your seller account.",
+        );
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  useEffect(() => () => {
+    photoPreviewsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  function choosePhotos(files: FileList | null) {
+    const selected = Array.from(files ?? []);
+    photoPreviewsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    photoPreviewsRef.current = [];
+    if (selected.length > 5) {
+      setError("Choose between 1 and 5 product photos.");
+      setPhotos([]);
+      setPhotoPreviews([]);
+      return;
+    }
+    if (selected.some((file) => !file.type.startsWith("image/"))) {
+      setError("Only image files can be used as product photos.");
+      setPhotos([]);
+      setPhotoPreviews([]);
+      return;
+    }
+    setError("");
+    const previews = selected.map((photo) => URL.createObjectURL(photo));
+    photoPreviewsRef.current = previews;
+    setPhotoPreviews(previews);
+    setPhotos(selected);
+  }
+
+  async function submitProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!shop || !userId) return;
+    if (photos.length < 1 || photos.length > 5) {
+      setError("Add between 1 and 5 product photos before publishing.");
+      return;
+    }
+    if (!video) {
+      setError("Record a live verification video with your phone camera first.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    const title = String(formData.get("title") ?? "").trim();
+    const retailPrice = Number(formData.get("retail_price"));
+    const wholesalePrice = Number(formData.get("wholesale_price"));
+    const minimumOrderQuantity = Number(formData.get("minimum_order_quantity"));
+
+    try {
+      if (!title || !Number.isFinite(retailPrice) || retailPrice <= 0) {
+        throw new Error("Enter a product title and a valid retail price.");
+      }
+      if (!Number.isFinite(wholesalePrice) || wholesalePrice <= 0) {
+        throw new Error("Enter a valid wholesale price.");
+      }
+      if (!Number.isInteger(minimumOrderQuantity) || minimumOrderQuantity < 1) {
+        throw new Error("Minimum order quantity must be at least one.");
+      }
+
+      const imageUrls: string[] = [];
+      for (const photo of photos) {
+        const path = `${userId}/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+        const { error: uploadError } = await supabase.storage
+          .from("product-images")
+          .upload(path, photo, { contentType: photo.type, upsert: false });
+        if (uploadError) throw uploadError;
+        imageUrls.push(
+          supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl,
+        );
+      }
+
+      const videoPath = `${userId}/${crypto.randomUUID()}-${video.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+      const { error: videoUploadError } = await supabase.storage
+        .from("verification-videos")
+        .upload(videoPath, video, { contentType: video.type, upsert: false });
+      if (videoUploadError) throw videoUploadError;
+      const videoUrl = supabase.storage
+        .from("verification-videos")
+        .getPublicUrl(videoPath).data.publicUrl;
+
+      const { error: insertError } = await supabase.from("products").insert({
+        shop_id: shop.id,
+        title,
+        category: String(formData.get("category") ?? ""),
+        retail_price: retailPrice,
+        wholesale_price: wholesalePrice,
+        minimum_order_quantity: minimumOrderQuantity,
+        images: imageUrls,
+        verification_video_url: videoUrl,
+      });
+      if (insertError) throw insertError;
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch (submitError) {
+      console.error("Product upload failed:", submitError);
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Could not publish the product. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f7f5ef] px-5 py-10">
+      <div className="mx-auto max-w-3xl">
+        <Link href="/dashboard" className="text-sm font-bold tracking-wide text-[#176b45]">
+          ← Back to dashboard
+        </Link>
+        <div className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
+            {shop?.name ?? "Your shop"}
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#20251f]">
+            Add a new product
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-[#68716a]">
+            Add clear gallery photos, then record a live camera video for verification.
+          </p>
+
+          {loading ? (
+            <p className="mt-8 text-sm text-[#68716a]">Checking your seller account…</p>
+          ) : (
+            <form onSubmit={submitProduct} className="mt-8 space-y-8">
+              <section className="space-y-5">
+                <h2 className="text-lg font-semibold text-[#20251f]">Product details</h2>
+                <label className="block text-sm font-medium text-[#343c36]">
+                  Title
+                  <input
+                    required
+                    name="title"
+                    maxLength={120}
+                    className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-[#343c36]">
+                  Category
+                  <select
+                    name="category"
+                    required
+                    defaultValue=""
+                    className="mt-2 w-full rounded-xl border border-[#deded6] bg-white px-4 py-3 outline-none focus:border-[#176b45]"
+                  >
+                    <option value="" disabled>Select a category</option>
+                    {categories.map((category) => (
+                      <option key={category} value={category}>{category}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid gap-5 sm:grid-cols-3">
+                  {[
+                    ["retail_price", "Retail price (KES)", "0.01"],
+                    ["wholesale_price", "Wholesale price (KES)", "0.01"],
+                    ["minimum_order_quantity", "Minimum order quantity", "1"],
+                  ].map(([name, label, min]) => (
+                    <label key={name} className="block text-sm font-medium text-[#343c36]">
+                      {label}
+                      <input
+                        required
+                        name={name}
+                        type="number"
+                        min={min}
+                        step={name === "minimum_order_quantity" ? "1" : "0.01"}
+                        defaultValue={name === "minimum_order_quantity" ? "1" : undefined}
+                        className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-[#e9e4d8] p-5 sm:p-6">
+                <h2 className="font-semibold text-[#20251f]">Step A · Product photos</h2>
+                <p className="mt-1 text-sm leading-6 text-[#68716a]">
+                  Upload 1–5 high-quality photos from your phone gallery.
+                </p>
+                <input
+                  required
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(event) => choosePhotos(event.target.files)}
+                  className="mt-4 block w-full text-sm text-[#343c36] file:mr-4 file:rounded-lg file:border-0 file:bg-[#edf5ef] file:px-4 file:py-2 file:font-semibold file:text-[#176b45]"
+                />
+                {photoPreviews.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {photoPreviews.map((url, index) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={url}
+                        src={url}
+                        alt={`Product photo ${index + 1}`}
+                        className="aspect-square w-full rounded-xl object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-2xl border border-[#e9e4d8] p-5 sm:p-6">
+                <h2 className="font-semibold text-[#20251f]">Step B · Live verification video</h2>
+                <p className="mt-1 text-sm leading-6 text-[#68716a]">
+                  Use the camera prompt to record this product now. The publish button stays
+                  unavailable until a video is recorded.
+                </p>
+                <input
+                  required
+                  type="file"
+                  accept="video/*"
+                  capture="environment"
+                  onChange={(event) => {
+                    const selected = event.target.files?.[0] ?? null;
+                    setVideo(selected?.type.startsWith("video/") ? selected : null);
+                  }}
+                  className="mt-4 block w-full text-sm text-[#343c36] file:mr-4 file:rounded-lg file:border-0 file:bg-[#edf5ef] file:px-4 file:py-2 file:font-semibold file:text-[#176b45]"
+                />
+                {video && (
+                  <p className="mt-3 text-sm font-medium text-green-800">
+                    Camera video ready: {video.name}
+                  </p>
+                )}
+              </section>
+
+              {error && (
+                <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={loading || busy || !video || photos.length < 1 || photos.length > 5}
+                className="w-full rounded-xl bg-[#176b45] px-5 py-3.5 font-semibold text-white hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy ? "Uploading product…" : "Publish Product"}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
