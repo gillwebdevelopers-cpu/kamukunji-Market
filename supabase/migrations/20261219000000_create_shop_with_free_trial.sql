@@ -1,4 +1,4 @@
-create_shop_with_free_trial unique index if not exists shops_slug_unique_idx
+create unique index if not exists shops_slug_unique_idx
 onublic.shops (slug);
 
 create or replace function public.create_shop_with_free_trial(
@@ -12,7 +12,7 @@ create or replace function public.create_shop_with_free_trial(
 )
 returns table (slug text, subscription_expires_at timestamptz)
 language plpgsql
-security definer
+security definer 
 set search_path = public, pg_temp
 as $$
 declare
