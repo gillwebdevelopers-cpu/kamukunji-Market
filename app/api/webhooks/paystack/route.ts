@@ -1,0 +1,115 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase-admin";
+
+type PaystackEvent = {
+  event?: unknown;
+  data?: unknown;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function hasValidSignature(body: string, signature: string, secret: string) {
+  if (!/^[a-f0-9]{128}$/i.test(signature)) return false;
+  const expected = createHmac("sha512", secret).update(body).digest();
+  const received = Buffer.from(signature, "hex");
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+export async function POST(request: Request) {
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) {
+    console.error("PAYSTACK_SECRET_KEY is not configured for webhooks.");
+    return Response.json({ error: "Webhook processing is not configured." }, { status: 500 });
+  }
+
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-paystack-signature") ?? "";
+  if (!hasValidSignature(rawBody, signature, secret)) {
+    return Response.json({ error: "Invalid webhook signature." }, { status: 401 });
+  }
+
+  let event: PaystackEvent;
+  try {
+    event = JSON.parse(rawBody) as PaystackEvent;
+  } catch {
+    return Response.json({ error: "Invalid webhook payload." }, { status: 400 });
+  }
+  if (!isRecord(event.data)) {
+    return Response.json({ error: "Invalid webhook event data." }, { status: 400 });
+  }
+
+  const eventName = event.event;
+  const reference = event.data.reference;
+  if (typeof reference !== "string" || !reference.startsWith("KM-")) {
+    return Response.json({ error: "Unknown payment reference." }, { status: 400 });
+  }
+  const admin = createAdminClient();
+
+  if (eventName === "charge.failed") {
+    const { error } = await admin
+      .from("product_orders")
+      .update({ status: "failed" })
+      .eq("reference", reference)
+      .eq("status", "pending");
+    if (error) {
+      console.error("Could not record failed Paystack payment:", error.message);
+      return Response.json({ error: "Could not record payment status." }, { status: 500 });
+    }
+    return Response.json({ received: true });
+  }
+
+  if (eventName !== "charge.success") {
+    return Response.json({ received: true });
+  }
+  if (event.data.status !== "success") {
+    return Response.json({ error: "Payment is not successful." }, { status: 400 });
+  }
+
+  const { data: order, error: orderError } = await admin
+    .from("product_orders")
+    .select("reference,amount_minor,currency,status")
+    .eq("reference", reference)
+    .maybeSingle();
+  if (orderError) {
+    console.error("Could not find Paystack order:", orderError.message);
+    return Response.json({ error: "Could not verify payment order." }, { status: 500 });
+  }
+  if (!order) {
+    return Response.json({ error: "Payment order was not found." }, { status: 404 });
+  }
+  if (order.status === "paid") return Response.json({ received: true });
+  if (
+    typeof event.data.amount !== "number"
+    || event.data.amount !== order.amount_minor
+    || event.data.currency !== order.currency
+  ) {
+    console.error("Paystack payment amount or currency did not match the stored order.");
+    return Response.json({ error: "Payment details do not match the order." }, { status: 400 });
+  }
+
+  const { data: updatedOrder, error: updateError } = await admin
+    .from("product_orders")
+    .update({ status: "paid", paid_at: new Date().toISOString() })
+    .eq("reference", reference)
+    .eq("status", "pending")
+    .select("reference")
+    .maybeSingle();
+  if (updateError) {
+    console.error("Could not mark Paystack order paid:", updateError.message);
+    return Response.json({ error: "Could not record successful payment." }, { status: 500 });
+  }
+  if (!updatedOrder) {
+    const { data: currentOrder, error: reloadError } = await admin
+      .from("product_orders")
+      .select("status")
+      .eq("reference", reference)
+      .maybeSingle();
+    if (reloadError || currentOrder?.status !== "paid") {
+      return Response.json({ error: "Could not confirm payment status." }, { status: 409 });
+    }
+  }
+
+  return Response.json({ received: true });
+}

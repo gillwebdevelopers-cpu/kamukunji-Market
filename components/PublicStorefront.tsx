@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 
 type Shop = {
   id: string;
+  owner_id: string;
   name: string;
   slug: string;
   street: string;
@@ -39,6 +40,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
   const [shop, setShop] = useState<Shop | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isOwner, setIsOwner] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       const { data, error: queryError } = await supabase
         .from("shops")
         .select(
-          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open",
+          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -61,6 +63,9 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       }
 
       setShop(data as Shop);
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      setIsOwner(authData.user?.id === data.owner_id);
       const { data: productData, error: productError } = await supabase
         .from("products")
         .select(
@@ -168,18 +173,6 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       style={{ backgroundColor: background }}
     >
       <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className="text-sm font-bold tracking-wide" style={{ color: accent }}>
-            KAMUKUNJI MARKET
-          </Link>
-          <Link
-            href="/login"
-            className="rounded-full border border-black/10 px-4 py-2 text-sm font-medium text-[#343c36] hover:bg-white/60"
-          >
-            Seller sign in
-          </Link>
-        </header>
-
         <section className="mt-10 overflow-hidden rounded-[2rem] bg-white/80 shadow-sm">
           <div className="p-7 sm:p-12">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -302,6 +295,14 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           )}
         </section>
       </div>
+      {isOwner && (
+        <Link
+          href="/dashboard"
+          className="fixed bottom-24 right-4 z-30 rounded-full bg-[#176b45] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#115638] md:bottom-6 md:right-6"
+        >
+          Edit in Store Dashboard
+        </Link>
+      )}
     </main>
   );
 }

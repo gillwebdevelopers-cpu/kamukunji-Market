@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ProductManager from "@/components/ProductManager";
+import PayoutSettings from "@/components/PayoutSettings";
+import ShopMapPinSettings from "@/components/ShopMapPinSettings";
 import { supabase } from "@/lib/supabase";
 
 type Shop = {
@@ -20,6 +22,9 @@ type Shop = {
   } | null;
   is_physically_open: boolean;
   subscription_expires_at: string | null;
+  map_latitude: number | null;
+  map_longitude: number | null;
+  paystack_subaccount_code: string | null;
 };
 
 function isColor(value: string | undefined, fallback: string) {
@@ -61,7 +66,7 @@ export default function ShopDashboard() {
       const { data, error: shopError } = await supabase
         .from("shops")
         .select(
-          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at",
+          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code",
         )
         .eq("owner_id", authData.user.id)
         .limit(1)
@@ -125,7 +130,7 @@ export default function ShopDashboard() {
       .update({ theme_config: { backgroundColor, accentColor } })
       .eq("id", shop.id)
       .select(
-        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at",
+        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code",
       )
       .single();
 
@@ -148,7 +153,7 @@ export default function ShopDashboard() {
       .update({ is_physically_open: !shop.is_physically_open })
       .eq("id", shop.id)
       .select(
-        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at",
+        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code",
       )
       .single();
 
@@ -319,6 +324,21 @@ export default function ShopDashboard() {
                 </button>
               </div>
             </section>
+          </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <ShopMapPinSettings
+              shopId={shop.id}
+              initialLatitude={shop.map_latitude}
+              initialLongitude={shop.map_longitude}
+            />
+            <PayoutSettings
+              existingCode={shop.paystack_subaccount_code}
+              onConfigured={(code) =>
+                setShop((current) =>
+                  current ? { ...current, paystack_subaccount_code: code } : current,
+                )
+              }
+            />
           </div>
           <ProductManager shopId={shop.id} />
           </>

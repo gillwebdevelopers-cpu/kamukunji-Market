@@ -1,0 +1,328 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+const center: [number, number] = [-1.2858, 36.8355];
+const streets = ["Landhies Rd", "Sakwa Rd", "Digo Rd", "Mfangano St"];
+const categories = [
+  "Household Plastics",
+  "Carpets & Beddings",
+  "Footwear & Bags",
+  "Electronics",
+  "Utensils",
+  "Stationery",
+  "Hardware",
+];
+
+type Shop = {
+  id: string;
+  name: string;
+  slug: string;
+  street: string;
+  building_name: string;
+  floor_number: string;
+  stall_number: string;
+  is_physically_open: boolean;
+  map_latitude: number | null;
+  map_longitude: number | null;
+  categories: string[];
+};
+
+function MapCanvas({
+  shops,
+  selectedShopId,
+  onSelect,
+}: {
+  shops: Shop[];
+  selectedShopId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const mapElement = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    let map: import("leaflet").Map | undefined;
+
+    async function renderMap() {
+      const L = await import("leaflet");
+      if (!active || !mapElement.current) return;
+
+      map = L.map(mapElement.current, { scrollWheelZoom: false }).setView(center, 16);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 20,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(map);
+
+      const icon = L.divIcon({
+        className: "kamukunji-map-pin",
+        html: '<span aria-hidden="true"></span>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+
+      shops.forEach((shop) => {
+        const hasCoordinates =
+          typeof shop.map_latitude === "number" && typeof shop.map_longitude === "number";
+        const coordinates: [number, number] = hasCoordinates
+          ? [shop.map_latitude ?? center[0], shop.map_longitude ?? center[1]]
+          : center;
+        const marker = L.marker(
+          coordinates,
+          { icon, title: shop.name },
+        ).addTo(map!);
+
+        const popup = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = shop.name;
+        const location = document.createElement("p");
+        location.textContent = `${shop.building_name} · Floor ${shop.floor_number} · Stall ${shop.stall_number}`;
+        const status = document.createElement("p");
+        status.textContent = shop.is_physically_open ? "Open now" : "Closed";
+        const precision = document.createElement("p");
+        precision.textContent = hasCoordinates
+          ? `${shop.street} · Stall pin`
+          : `Approximate market center · ${shop.street}`;
+        const link = document.createElement("a");
+        link.href = `/shop/${encodeURIComponent(shop.slug)}`;
+        link.textContent = "Visit storefront";
+        popup.append(title, location, status, precision, link);
+        marker.bindPopup(popup);
+        marker.on("click", () => onSelect(shop.id));
+        if (shop.id === selectedShopId) marker.openPopup();
+      });
+    }
+
+    void renderMap();
+    return () => {
+      active = false;
+      map?.remove();
+    };
+  }, [onSelect, selectedShopId, shops]);
+
+  return (
+    <div
+      ref={mapElement}
+      role="application"
+      aria-label="Interactive map of Kamukunji Market shops"
+      className="h-[min(65vh,620px)] min-h-[360px] w-full rounded-2xl bg-[#e6ecdf]"
+    />
+  );
+}
+
+export default function MarketMap() {
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [street, setStreet] = useState("");
+  const [building, setBuilding] = useState("");
+  const [floor, setFloor] = useState("");
+  const [category, setCategory] = useState("");
+  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadMapData() {
+      const [{ data: shopData, error: shopError }, { data: productData, error: productError }] =
+        await Promise.all([
+          supabase
+            .from("shops")
+            .select(
+              "id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,map_latitude,map_longitude",
+            )
+            .order("name"),
+          supabase.from("products").select("shop_id,category").eq("verification_status", "approved"),
+        ]);
+      if (shopError) throw shopError;
+      if (productError) throw productError;
+      if (!active) return;
+
+      const categoriesByShop = new Map<string, Set<string>>();
+      for (const product of productData ?? []) {
+        const current = categoriesByShop.get(product.shop_id) ?? new Set<string>();
+        current.add(product.category);
+        categoriesByShop.set(product.shop_id, current);
+      }
+      setShops(
+        (shopData ?? []).map((shop) => ({
+          ...shop,
+          categories: [...(categoriesByShop.get(shop.id) ?? [])],
+        })) as Shop[],
+      );
+      setLoading(false);
+    }
+
+    void loadMapData().catch((loadError: unknown) => {
+      if (active) {
+        setError(loadError instanceof Error ? loadError.message : "Could not load market locations.");
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const buildingOptions = useMemo(
+    () => [...new Set(shops.map((shop) => shop.building_name))].sort(),
+    [shops],
+  );
+  const floorOptions = useMemo(
+    () => [...new Set(shops.map((shop) => shop.floor_number))].sort(),
+    [shops],
+  );
+  const filteredShops = useMemo(
+    () => shops.filter((shop) =>
+      (!street || shop.street === street)
+      && (!building || shop.building_name === building)
+      && (!floor || shop.floor_number === floor)
+      && (!category || shop.categories.includes(category)),
+    ),
+    [building, category, floor, shops, street],
+  );
+  const selectShop = useCallback((id: string) => setSelectedShopId(id), []);
+  const hasApproximateLocations = filteredShops.some((shop) => shop.map_latitude === null);
+
+  return (
+    <main className="min-h-screen bg-[#f7f5ef] px-4 py-8 sm:px-7 sm:py-12">
+      <div className="mx-auto max-w-7xl">
+        <header className="mb-7">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#c36c37]">
+            Kamukunji, Nairobi
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#20251f] sm:text-5xl">
+            Find the stall. Meet the trader.
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#68716a]">
+            Explore market locations and filter shops by street, building, floor, and products.
+          </p>
+        </header>
+
+        <section
+          aria-label="Map filters"
+          className="mb-5 grid gap-3 rounded-2xl border border-[#e9e4d8] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <select
+            aria-label="Filter map by street"
+            value={street}
+            onChange={(event) => setStreet(event.target.value)}
+            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+          >
+            <option value="">All streets</option>
+            {streets.map((value) => <option key={value}>{value}</option>)}
+          </select>
+          <select
+            aria-label="Filter map by building"
+            value={building}
+            onChange={(event) => setBuilding(event.target.value)}
+            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+          >
+            <option value="">All buildings</option>
+            {buildingOptions.map((value) => <option key={value}>{value}</option>)}
+          </select>
+          <select
+            aria-label="Filter map by floor"
+            value={floor}
+            onChange={(event) => setFloor(event.target.value)}
+            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+          >
+            <option value="">All floors</option>
+            {floorOptions.map((value) => <option key={value}>{value}</option>)}
+          </select>
+          <select
+            aria-label="Filter map by product category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+          >
+            <option value="">All categories</option>
+            {categories.map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </section>
+
+        {error && (
+          <p role="alert" className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        {hasApproximateLocations && (
+          <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Some stalls are shown at the market center until the seller adds their precise map pin in the dashboard.
+          </p>
+        )}
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.7fr)]">
+          <section className="overflow-hidden rounded-2xl border border-[#e9e4d8] bg-white p-2 shadow-sm">
+            {loading ? (
+              <div className="flex h-[min(65vh,620px)] min-h-[360px] items-center justify-center text-sm text-[#68716a]">
+                Loading OpenStreetMap…
+              </div>
+            ) : (
+              <MapCanvas
+                shops={filteredShops}
+                selectedShopId={selectedShopId}
+                onSelect={selectShop}
+              />
+            )}
+          </section>
+          <section className="max-h-[min(65vh,620px)] overflow-y-auto rounded-2xl border border-[#e9e4d8] bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-semibold text-[#20251f]">Stalls on this map</h2>
+              <span className="text-xs text-[#68716a]">{filteredShops.length}</span>
+            </div>
+            {filteredShops.length === 0 ? (
+              <p className="rounded-xl bg-[#f7f5ef] p-4 text-sm text-[#68716a]">
+                No shops match these map filters.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {filteredShops.map((shop) => (
+                  <li key={shop.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedShopId(shop.id)}
+                      className={`w-full rounded-xl border p-3 text-left transition ${
+                        selectedShopId === shop.id
+                          ? "border-[#176b45] bg-[#f1f8f3]"
+                          : "border-[#ece9e1] hover:bg-[#fbfaf6]"
+                      }`}
+                    >
+                      <span className="flex items-start gap-2">
+                        <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#176b45]" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-[#20251f]">
+                            {shop.name}
+                          </span>
+                          <span className="mt-1 block text-xs text-[#68716a]">
+                            {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
+                          </span>
+                          <span
+                            className={`mt-1 block text-xs font-medium ${
+                              shop.is_physically_open ? "text-green-800" : "text-[#68716a]"
+                            }`}
+                          >
+                            {shop.is_physically_open ? "Open now" : "Closed"}
+                            {shop.map_latitude === null && " · Approximate pin"}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                    <Link
+                      href={`/shop/${shop.slug}`}
+                      className="ml-9 mt-1 inline-block text-xs font-semibold text-[#176b45] hover:underline"
+                    >
+                      Visit storefront
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}
