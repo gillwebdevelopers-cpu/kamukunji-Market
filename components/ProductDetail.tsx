@@ -120,19 +120,19 @@ export default function ProductDetail({ productId }: { productId: string }) {
                     key={`${image}-${index}`}
                     src={image}
                     alt={`${product.title} photo ${index + 1}`}
-                    className={`w-full rounded-2xl bg-white object-cover shadow-sm ${
+                    className={`w-full rounded-lg bg-white object-cover shadow-sm ${
                       index === 0 ? "aspect-[4/3] sm:col-span-2" : "aspect-square"
                     }`}
                   />
                 ))}
               </div>
             ) : (
-              <div className="flex aspect-[4/3] items-center justify-center rounded-2xl bg-white text-sm text-slate-500">
+              <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-white text-sm text-slate-500">
                 No product photos available
               </div>
             )}
             {product.verification_status === "approved" && product.verification_video_url && (
-              <div className="overflow-hidden rounded-2xl bg-[#0B192C]">
+              <div className="overflow-hidden rounded-lg bg-[#0B192C]">
                 <video
                   src={product.verification_video_url}
                   poster={product.images[0]}
@@ -146,7 +146,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
             )}
           </section>
 
-          <section className="self-start rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <section className="self-start rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">
               {product.category}
             </p>
@@ -161,13 +161,13 @@ export default function ProductDetail({ productId }: { productId: string }) {
               {product.in_stock ? "In stock" : "Currently out of stock"}
             </span>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl bg-slate-50 p-4">
+              <div className="rounded-lg bg-slate-50 p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Retail</p>
                 <p className="mt-1 text-xl font-bold text-[#0B192C]">
                   KES {Number(product.retail_price).toLocaleString()}
                 </p>
               </div>
-              <div className="rounded-2xl bg-slate-50 p-4">
+              <div className="rounded-lg bg-slate-50 p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Wholesale</p>
                 <p className="mt-1 text-xl font-bold text-[#0B192C]">
                   KES {Number(product.wholesale_price).toLocaleString()}
@@ -179,7 +179,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
             </div>
             <Link
               href={`/shop/${shop.slug}`}
-              className="mt-6 flex items-center gap-2 rounded-2xl bg-[#0B192C] px-4 py-4 font-semibold text-white transition hover:bg-slate-800"
+              className="mt-6 flex items-center gap-2 rounded-lg bg-[#0B192C] px-4 py-4 font-semibold text-white transition hover:bg-slate-800"
             >
               <Store aria-hidden="true" className="h-5 w-5 text-amber-400" />
               Visit {shop.name}

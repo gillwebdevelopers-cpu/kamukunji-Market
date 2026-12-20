@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Folded cotton duvet and pillowcases bedding bundle</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#faf9f5"/><stop offset="1" stop-color="#e9e4dc"/></linearGradient>
+    <linearGradient id="fabric" x2="1" y2="1"><stop stop-color="#ded0bf"/><stop offset=".5" stop-color="#b99b80"/><stop offset="1" stop-color="#9f8068"/></linearGradient>
+    <linearGradient id="pillow" x2="0" y2="1"><stop stop-color="#fffdf8"/><stop offset="1" stop-color="#e9dfd2"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d8d2c7" d="M0 500h640v140H0z"/>
+  <ellipse cx="319" cy="524" rx="211" ry="26" fill="#706b61" opacity=".2"/>
+  <path d="M132 354h379v125H132z" fill="url(#fabric)" stroke="#806a58" stroke-width="7"/>
+  <path d="M151 367h344v98H151z" fill="none" stroke="#f5eee4" stroke-width="4"/>
+  <path d="M179 381h288v69H179z" fill="#efe4d5" opacity=".55"/>
+  <path d="M165 340h303l42 35H207z" fill="#c4a98d" stroke="#806a58" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M202 357h287" stroke="#f1e5d7" stroke-width="5"/>
+  <path d="M174 269h186c15 0 27 12 27 27v69H158v-78c0-10 7-18 16-18z" fill="url(#pillow)" stroke="#bca58e" stroke-width="6"/>
+  <path d="M190 285h155m-155 14h132m-132 14h147" stroke="#c8b7a3" stroke-width="4"/>
+  <path d="M371 286h113c15 0 27 12 27 27v52H365v-60c0-11 6-19 6-19z" fill="url(#pillow)" stroke="#bca58e" stroke-width="6"/>
+  <path d="M388 302h101m-108 14h105m-105 14h105" stroke="#c8b7a3" stroke-width="4"/>
+  <path d="M126 471h397v17H126z" fill="#775f4d"/>
+</svg>

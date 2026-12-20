@@ -181,14 +181,14 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       style={{ backgroundColor: background }}
     >
       <div className="mx-auto max-w-5xl">
-        <section className="mt-10 overflow-hidden rounded-[2rem] bg-white shadow-sm">
+        <section className="mt-10 overflow-hidden rounded-lg bg-white shadow-sm">
           <div className="p-7 sm:p-12">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
                 Kamukunji digital storefront
               </p>
               <span
-                className={`rounded-full px-4 py-2 text-sm font-semibold ${
+                className={`rounded-lg px-4 py-2 text-sm font-semibold ${
                   shop.is_physically_open
                     ? "bg-green-100 text-green-800"
                     : "bg-red-100 text-red-800"
@@ -216,7 +216,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           </div>
           <div className="px-7 pb-7 sm:px-12 sm:pb-12">
             <div
-              className="rounded-2xl border-2 bg-[#0B192C] p-6 text-white sm:p-8"
+              className="rounded-lg border-2 bg-[#0B192C] p-6 text-white sm:p-8"
               style={{ borderColor: accent }}
             >
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-white/75">
@@ -229,7 +229,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                   ["Floor", shop.floor_number],
                   ["Stall", shop.stall_number],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-white/15 p-4">
+                  <div key={label} className="rounded-lg bg-white/15 p-4">
                     <p className="text-xs font-medium uppercase tracking-wide text-white/75">
                       {label}
                     </p>
@@ -259,13 +259,13 @@ export default function PublicStorefront({ slug }: { slug: string }) {
             <p className="text-sm text-[#68716a]">{products.length} products</p>
           </div>
           {products.length === 0 ? (
-            <p className="mt-5 rounded-2xl bg-white p-6 text-sm text-[#68716a]">
+            <p className="mt-5 rounded-lg bg-white p-6 text-sm text-[#68716a]">
               This shop hasn’t added products yet.
             </p>
           ) : (
             <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
-                <article key={product.id} className="overflow-hidden rounded-2xl bg-white shadow-sm">
+                <article key={product.id} className="overflow-hidden rounded-lg bg-white shadow-sm">
                   <Link href={`/product/${product.id}`} className="block">
                     {product.images?.[0] ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -316,7 +316,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       {isOwner && (
         <Link
           href="/dashboard"
-          className="fixed bottom-20 right-4 z-30 rounded-full bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 sm:right-6"
+          className="fixed bottom-20 right-4 z-30 rounded-lg bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 sm:right-6"
         >
           Edit in Store Dashboard
         </Link>

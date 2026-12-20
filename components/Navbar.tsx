@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Film,
@@ -25,6 +33,31 @@ type AccountState = {
   role: string;
   shopSlug: string | null;
 };
+
+type NavigationDrawerState = {
+  stallDrawerOpen: boolean;
+  setStallDrawerOpen: (open: boolean) => void;
+};
+
+const NavigationDrawerContext = createContext<NavigationDrawerState | null>(null);
+
+function useNavigationDrawer() {
+  const context = useContext(NavigationDrawerContext);
+  if (!context) {
+    throw new Error("Navigation components must be rendered inside NavigationProvider.");
+  }
+  return context;
+}
+
+export function NavigationProvider({ children }: { children: ReactNode }) {
+  const [stallDrawerOpen, setStallDrawerOpen] = useState(false);
+
+  return (
+    <NavigationDrawerContext.Provider value={{ stallDrawerOpen, setStallDrawerOpen }}>
+      {children}
+    </NavigationDrawerContext.Provider>
+  );
+}
 
 const links = [
   { href: "/", label: "Home", icon: Home },
@@ -52,7 +85,7 @@ function AccountLinks({
         <Link
           href="/login"
           onClick={onNavigate}
-          className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
         >
           <LogIn aria-hidden="true" className="h-4 w-4" />
           Sign in
@@ -60,7 +93,7 @@ function AccountLinks({
         <Link
           href="/signup"
           onClick={onNavigate}
-          className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+          className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
         >
           Create account
         </Link>
@@ -77,7 +110,7 @@ function AccountLinks({
         <Link
           href={`/shop/${account.shopSlug}`}
           onClick={onNavigate}
-          className="block rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+          className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
         >
           Public storefront
         </Link>
@@ -85,7 +118,7 @@ function AccountLinks({
       <Link
         href="/dashboard"
         onClick={onNavigate}
-        className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+        className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
       >
         <LayoutDashboard aria-hidden="true" className="h-4 w-4" />
         {isSeller ? "Store dashboard" : "My account"}
@@ -94,7 +127,7 @@ function AccountLinks({
         <Link
           href="/admin"
           onClick={onNavigate}
-          className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
         >
           <Shield aria-hidden="true" className="h-4 w-4" />
           Admin dashboard
@@ -110,22 +143,24 @@ function KamukunjiLogo() {
     <Link href="/" aria-label="Kamukunji Market home" className="flex shrink-0 items-center gap-2.5">
       <svg
         aria-hidden="true"
-        viewBox="0 0 52 52"
+        viewBox="0 0 56 56"
         className="h-11 w-11"
         fill="none"
       >
-        <path d="M7 25 26 9l19 16" stroke="#F59E0B" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M12 24v19h22V24" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M17 43V31h10v12" stroke="white" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M39 10c-5.3 0-9.5 4.2-9.5 9.4 0 6.7 9.5 16.3 9.5 16.3s9.5-9.6 9.5-16.3C48.5 14.2 44.3 10 39 10Z" fill="#F59E0B" stroke="#0B192C" strokeWidth="2" />
-        <circle cx="39" cy="19.5" r="3" fill="#0B192C" />
+        <path
+          d="M28 3.5c-12.1 0-21.8 9.6-21.8 21.5 0 13.4 21.8 28.1 21.8 28.1S49.8 38.4 49.8 25C49.8 13.1 40.1 3.5 28 3.5Z"
+          fill="#0B192C"
+          stroke="#F59E0B"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+        <path d="M13.5 21h29v5h-29z" fill="#F59E0B" />
+        <path d="M16.5 26v9.5h11V31a4 4 0 0 0-8 0v4.5" stroke="white" strokeWidth="2.5" />
+        <path d="M32 27.5v8m0-4 7-4m-7 4 7 4" stroke="#F59E0B" strokeWidth="2.8" strokeLinecap="square" strokeLinejoin="miter" />
       </svg>
       <span className="leading-none">
         <span className="block text-base font-black tracking-[0.12em] text-white sm:text-lg">
           KAMUKUNJI
-        </span>
-        <span className="mt-1 block text-[9px] font-bold tracking-[0.24em] text-amber-400">
-          MARKET
         </span>
       </span>
     </Link>
@@ -139,7 +174,7 @@ function NavbarContent() {
   const [account, setAccount] = useState<AccountState | null>(null);
   const [accountError, setAccountError] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [stallDrawerOpen, setStallDrawerOpen] = useState(false);
+  const { stallDrawerOpen, setStallDrawerOpen } = useNavigationDrawer();
 
   useEffect(() => {
     let active = true;
@@ -218,11 +253,6 @@ function NavbarContent() {
     if (pathname !== "/" && pathname !== "/shops") router.push("/");
   }
 
-  function showStallDrawer() {
-    setStallDrawerOpen(true);
-    setAccountMenuOpen(false);
-  }
-
   function closeMenus() {
     setStallDrawerOpen(false);
     setAccountMenuOpen(false);
@@ -232,98 +262,71 @@ function NavbarContent() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0B192C] px-4 text-white shadow-md sm:px-7">
-        <div className="mx-auto grid min-h-[5rem] max-w-7xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 py-3 lg:grid-cols-[auto_minmax(18rem,1fr)_auto] lg:gap-8">
-          <KamukunjiLogo />
-
-          <form
-            onSubmit={submitSearch}
-            role="search"
-            className="order-3 col-span-2 flex min-w-0 gap-2 lg:order-2 lg:col-span-1"
-          >
-            <label htmlFor="global-market-search" className="sr-only">
-              Search products and shops
-            </label>
-            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 py-2.5 text-slate-900">
-              <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-500" />
-              <input
-                id="global-market-search"
-                type="search"
-                value={searchQuery}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                }}
-                placeholder="Search products or stalls"
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
-              />
-            </div>
-            <button
-              type="button"
-              aria-expanded={filtersOpen}
-              onClick={toggleFilters}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition ${
-                filtersOpen
-                  ? "bg-amber-300 text-[#0B192C]"
-                  : "bg-amber-500 text-[#0B192C] hover:bg-amber-400"
-              }`}
+      {pathname !== "/fyp" && (
+        <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0B192C] px-4 text-white shadow-md sm:px-7">
+          <div className="mx-auto grid min-h-[5rem] max-w-7xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 py-3 lg:grid-cols-[auto_minmax(18rem,1fr)_auto] lg:gap-8">
+            <KamukunjiLogo />
+            <form
+              onSubmit={submitSearch}
+              role="search"
+              className="order-3 col-span-2 flex min-w-0 gap-2 lg:order-2 lg:col-span-1"
             >
-              <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
-              Filters
-            </button>
-          </form>
-
-          <div className="relative order-2 justify-self-end lg:order-3">
-            <button
-              type="button"
-              aria-expanded={accountMenuOpen}
-              aria-haspopup="menu"
-              onClick={() => setAccountMenuOpen((open) => !open)}
-              className="rounded-full border border-white/30 px-4 py-2.5 text-sm font-bold text-white transition hover:border-amber-400 hover:text-amber-300"
-            >
-              {accountLabel}
-            </button>
-            {accountMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl bg-white p-2 text-slate-900 shadow-xl"
-              >
-                <AccountLinks
-                  account={account}
-                  error={accountError}
-                  onNavigate={() => setAccountMenuOpen(false)}
+              <label htmlFor="global-market-search" className="sr-only">
+                Search products and shops
+              </label>
+              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-slate-900">
+                <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-500" />
+                <input
+                  id="global-market-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                  }}
+                  placeholder="Search products or stalls"
+                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
                 />
               </div>
-            )}
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                onClick={toggleFilters}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition ${
+                  filtersOpen
+                    ? "bg-amber-300 text-[#0B192C]"
+                    : "bg-amber-500 text-[#0B192C] hover:bg-amber-400"
+                }`}
+              >
+                <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
+                Filters
+              </button>
+            </form>
+            <div className="relative order-2 justify-self-end lg:order-3">
+              <button
+                type="button"
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                className="rounded-lg border border-white/30 px-4 py-2.5 text-sm font-bold text-white transition hover:border-amber-400 hover:text-amber-300"
+              >
+                {accountLabel}
+              </button>
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-50 mt-2 w-60 rounded-lg bg-white p-2 text-slate-900 shadow-xl"
+                >
+                  <AccountLinks
+                    account={account}
+                    error={accountError}
+                    onNavigate={() => setAccountMenuOpen(false)}
+                  />
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
-
-      <nav
-        aria-label="Main navigation"
-        className="fixed inset-x-0 bottom-0 z-50 flex h-16 flex-row items-center justify-around border-t border-slate-800 bg-[#0B192C] text-white md:h-16"
-      >
-        {links.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={isActive(pathname, href) ? "page" : undefined}
-            className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold sm:text-xs ${
-              isActive(pathname, href) ? "text-amber-400" : "text-slate-300 hover:text-white"
-            }`}
-          >
-            <Icon aria-hidden="true" className="h-5 w-5" />
-            <span>{label}</span>
-          </Link>
-        ))}
-        <button
-          type="button"
-          onClick={showStallDrawer}
-          className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-300 hover:text-amber-300 sm:text-xs"
-        >
-          <UserRound aria-hidden="true" className="h-5 w-5" />
-          <span>My Stall</span>
-        </button>
-      </nav>
+        </header>
+      )}
 
       {stallDrawerOpen && (
         <div className="fixed inset-0 z-[60]">
@@ -337,9 +340,9 @@ function NavbarContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="stall-drawer-title"
-            className="absolute inset-x-0 bottom-16 animate-[drawer-up_180ms_ease-out] rounded-t-3xl bg-white p-5 pb-6 shadow-2xl"
+            className="absolute inset-x-0 bottom-16 animate-[drawer-up_180ms_ease-out] rounded-t-lg bg-white p-5 pb-6 shadow-2xl"
           >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-300" />
+            <div className="mx-auto mb-4 h-1 w-10 rounded-md bg-slate-300" />
             <div className="mb-3 flex items-center justify-between">
               <h2 id="stall-drawer-title" className="text-lg font-bold text-[#0B192C]">
                 My Stall
@@ -348,7 +351,7 @@ function NavbarContent() {
                 type="button"
                 onClick={closeMenus}
                 aria-label="Close"
-                className="rounded-full p-2 text-slate-500 hover:bg-slate-100"
+                className="rounded-md p-2 text-slate-500 hover:bg-slate-100"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -358,6 +361,55 @@ function NavbarContent() {
         </div>
       )}
     </>
+  );
+}
+
+export function BottomNavigation() {
+  return (
+    <Suspense
+      fallback={
+        <nav
+          aria-label="Main navigation"
+          className="fixed bottom-0 left-0 right-0 z-50 h-16 border-t border-slate-800 bg-[#0B192C] pb-[env(safe-area-inset-bottom)]"
+        />
+      }
+    >
+      <BottomNavigationContent />
+    </Suspense>
+  );
+}
+
+function BottomNavigationContent() {
+  const pathname = usePathname();
+  const { setStallDrawerOpen } = useNavigationDrawer();
+
+  return (
+    <nav
+      aria-label="Main navigation"
+      className="fixed bottom-0 left-0 right-0 z-50 flex h-16 items-center justify-around border-t border-slate-800 bg-[#0B192C] pb-[env(safe-area-inset-bottom)] text-white"
+    >
+      {links.map(({ href, label, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={isActive(pathname, href) ? "page" : undefined}
+          className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold sm:text-xs ${
+            isActive(pathname, href) ? "text-amber-400" : "text-slate-300 hover:text-white"
+          }`}
+        >
+          <Icon aria-hidden="true" className="h-5 w-5" />
+          <span>{label}</span>
+        </Link>
+      ))}
+      <button
+        type="button"
+        onClick={() => setStallDrawerOpen(true)}
+        className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-300 hover:text-amber-300 sm:text-xs"
+      >
+        <UserRound aria-hidden="true" className="h-5 w-5" />
+        <span>My Stall</span>
+      </button>
+    </nav>
   );
 }
 

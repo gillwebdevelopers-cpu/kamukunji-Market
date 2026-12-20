@@ -107,7 +107,7 @@ function MapCanvas({
       ref={mapElement}
       role="application"
       aria-label="Interactive map of Kamukunji Market shops"
-      className="h-[min(65vh,620px)] min-h-[360px] w-full rounded-2xl bg-[#e6ecdf]"
+      className="h-[min(65vh,620px)] min-h-[360px] w-full rounded-lg bg-[#e6ecdf]"
     />
   );
 }
@@ -203,13 +203,13 @@ export default function MarketMap() {
 
         <section
           aria-label="Map filters"
-          className="mb-5 grid gap-3 rounded-2xl border border-[#e9e4d8] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="mb-5 grid gap-3 rounded-lg border border-[#e9e4d8] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <select
             aria-label="Filter map by street"
             value={street}
             onChange={(event) => setStreet(event.target.value)}
-            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+            className="rounded-lg border border-[#deded6] px-3 py-3 text-sm"
           >
             <option value="">All streets</option>
             {streets.map((value) => <option key={value}>{value}</option>)}
@@ -218,7 +218,7 @@ export default function MarketMap() {
             aria-label="Filter map by building"
             value={building}
             onChange={(event) => setBuilding(event.target.value)}
-            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+            className="rounded-lg border border-[#deded6] px-3 py-3 text-sm"
           >
             <option value="">All buildings</option>
             {buildingOptions.map((value) => <option key={value}>{value}</option>)}
@@ -227,7 +227,7 @@ export default function MarketMap() {
             aria-label="Filter map by floor"
             value={floor}
             onChange={(event) => setFloor(event.target.value)}
-            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+            className="rounded-lg border border-[#deded6] px-3 py-3 text-sm"
           >
             <option value="">All floors</option>
             {floorOptions.map((value) => <option key={value}>{value}</option>)}
@@ -236,7 +236,7 @@ export default function MarketMap() {
             aria-label="Filter map by product category"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            className="rounded-xl border border-[#deded6] px-3 py-3 text-sm"
+            className="rounded-lg border border-[#deded6] px-3 py-3 text-sm"
           >
             <option value="">All categories</option>
             {categories.map((value) => <option key={value}>{value}</option>)}
@@ -244,18 +244,18 @@ export default function MarketMap() {
         </section>
 
         {error && (
-          <p role="alert" className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="mb-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </p>
         )}
         {hasApproximateLocations && (
-          <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Some stalls are shown at the market center until the seller adds their precise map pin in the dashboard.
           </p>
         )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.7fr)]">
-          <section className="overflow-hidden rounded-2xl border border-[#e9e4d8] bg-white p-2 shadow-sm">
+          <section className="overflow-hidden rounded-lg border border-[#e9e4d8] bg-white p-2 shadow-sm">
             {loading ? (
               <div className="flex h-[min(65vh,620px)] min-h-[360px] items-center justify-center text-sm text-[#68716a]">
                 Loading OpenStreetMap…
@@ -268,13 +268,13 @@ export default function MarketMap() {
               />
             )}
           </section>
-          <section className="max-h-[min(65vh,620px)] overflow-y-auto rounded-2xl border border-[#e9e4d8] bg-white p-4 shadow-sm">
+          <section className="max-h-[min(65vh,620px)] overflow-y-auto rounded-lg border border-[#e9e4d8] bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-semibold text-[#20251f]">Stalls on this map</h2>
               <span className="text-xs text-[#68716a]">{filteredShops.length}</span>
             </div>
             {filteredShops.length === 0 ? (
-              <p className="rounded-xl bg-[#f7f5ef] p-4 text-sm text-[#68716a]">
+              <p className="rounded-lg bg-[#f7f5ef] p-4 text-sm text-[#68716a]">
                 No shops match these map filters.
               </p>
             ) : (
@@ -284,7 +284,7 @@ export default function MarketMap() {
                     <button
                       type="button"
                       onClick={() => setSelectedShopId(shop.id)}
-                      className={`w-full rounded-xl border p-3 text-left transition ${
+                      className={`w-full rounded-lg border p-3 text-left transition ${
                         selectedShopId === shop.id
                           ? "border-[#176b45] bg-[#f1f8f3]"
                           : "border-[#ece9e1] hover:bg-[#fbfaf6]"

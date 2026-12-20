@@ -136,7 +136,7 @@ export default function ShopOnboardingForm() {
         <Link href="/" className="text-sm font-bold tracking-wide text-[#176b45]">
           KAMUKUNJI MARKET
         </Link>
-        <div className="mt-10 rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
+        <div className="mt-10 rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
             Seller onboarding
           </p>
@@ -156,7 +156,7 @@ export default function ShopOnboardingForm() {
                   required
                   name="shop_name"
                   minLength={2}
-                  className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                  className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
                   placeholder="e.g. Wanjiku Textiles"
                 />
               </label>
@@ -183,7 +183,7 @@ export default function ShopOnboardingForm() {
                     <input
                       required
                       name={name}
-                      className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                      className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
                       placeholder={label}
                     />
                   </label>
@@ -213,7 +213,7 @@ export default function ShopOnboardingForm() {
                 ].map(({ label, color, setColor }) => (
                   <label
                     key={label}
-                    className="flex items-center justify-between rounded-xl border border-[#deded6] px-4 py-3 text-sm font-medium text-[#343c36]"
+                    className="flex items-center justify-between rounded-lg border border-[#deded6] px-4 py-3 text-sm font-medium text-[#343c36]"
                   >
                     {label}
                     <input
@@ -229,14 +229,14 @@ export default function ShopOnboardingForm() {
             </section>
 
             {error && (
-              <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
               </p>
             )}
             <button
               type="submit"
               disabled={busy || !userId}
-              className="w-full rounded-xl bg-[#176b45] px-5 py-3.5 font-semibold text-white transition hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              className="w-full rounded-lg bg-[#176b45] px-5 py-3.5 font-semibold text-white transition hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {busy ? "Creating storefront…" : "Create my storefront"}
             </button>

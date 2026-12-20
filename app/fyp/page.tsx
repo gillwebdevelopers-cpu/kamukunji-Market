@@ -18,7 +18,7 @@ export default function FypPage({
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-[calc(100dvh-12rem)] items-center justify-center bg-[#0B192C] text-white md:min-h-[calc(100dvh-9rem)]">
+        <main className="flex h-[calc(100dvh-4rem)] items-center justify-center bg-black text-white">
           Loading market videos…
         </main>
       }

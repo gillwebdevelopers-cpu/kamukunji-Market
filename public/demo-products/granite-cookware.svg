@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Speckled granite casserole cookware with glass lids</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#faf8f3"/><stop offset="1" stop-color="#e6e1d8"/></linearGradient>
+    <linearGradient id="pot" x2="1" y2="1"><stop stop-color="#58616d"/><stop offset=".5" stop-color="#202b38"/><stop offset="1" stop-color="#111b27"/></linearGradient>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#f7fcff" stop-opacity=".8"/><stop offset="1" stop-color="#8ba1ad" stop-opacity=".45"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d8d2c7" d="M0 500h640v140H0z"/>
+  <ellipse cx="320" cy="525" rx="220" ry="28" fill="#706b61" opacity=".2"/>
+  <g stroke="#0a111b" stroke-width="8" stroke-linejoin="round">
+    <path d="M98 334h192l-18 141H116z" fill="url(#pot)"/><path d="M86 328h216v19H86z" fill="#303c49"/>
+    <path d="M286 278h228l-22 197H307z" fill="url(#pot)"/><path d="M271 271h258v21H271z" fill="#35414d"/>
+    <path d="M119 341q73-57 145 0" fill="url(#glass)" stroke="#677985" stroke-width="6"/>
+    <path d="M310 284q85-69 170 0" fill="url(#glass)" stroke="#738794" stroke-width="7"/>
+    <path d="M112 360h-31m209 0h-32m38-67h-38m258 0h-39" fill="none" stroke-width="15" stroke-linecap="round"/>
+    <path d="M186 314v-19h16v19m177-23v-20h20v20" fill="#1e2935" stroke="#111923" stroke-width="5"/>
+  </g>
+  <g fill="#d2c4a4" opacity=".9">
+    <circle cx="142" cy="378" r="3"/><circle cx="173" cy="413" r="3"/><circle cx="239" cy="372" r="3"/><circle cx="143" cy="448" r="3"/><circle cx="218" cy="460" r="3"/>
+    <circle cx="350" cy="325" r="3"/><circle cx="395" cy="362" r="3"/><circle cx="454" cy="324" r="3"/><circle cx="476" cy="390" r="3"/><circle cx="362" cy="432" r="3"/><circle cx="430" cy="453" r="3"/>
+  </g>
+  <path d="M130 360h128m-108 0v92m31-92v100m35-100v95m109-139h171m-140 0v143m42-143v158m43-158v153" stroke="#98a1a5" stroke-width="4" opacity=".55"/>
+</svg>

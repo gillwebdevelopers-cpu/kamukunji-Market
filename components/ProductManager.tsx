@@ -105,7 +105,7 @@ export default function ProductManager({ shopId }: { shopId: string }) {
   }
 
   return (
-    <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
+    <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-[#20251f]">Your products</h2>
@@ -115,7 +115,7 @@ export default function ProductManager({ shopId }: { shopId: string }) {
         </div>
         <Link
           href="/dashboard/products/new"
-          className="rounded-xl bg-[#176b45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#115638]"
+          className="rounded-lg bg-[#176b45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#115638]"
         >
           + Add New Product
         </Link>
@@ -125,13 +125,13 @@ export default function ProductManager({ shopId }: { shopId: string }) {
       {loading ? (
         <p className="mt-6 text-sm text-[#68716a]">Loading products…</p>
       ) : products.length === 0 ? (
-        <p className="mt-6 rounded-xl bg-[#f7f5ef] p-5 text-sm text-[#68716a]">
+        <p className="mt-6 rounded-lg bg-[#f7f5ef] p-5 text-sm text-[#68716a]">
           Your product list is empty. Add your first product to start selling online.
         </p>
       ) : (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((product) => (
-            <article key={product.id} className="overflow-hidden rounded-2xl border border-[#ece9e1]">
+            <article key={product.id} className="overflow-hidden rounded-lg border border-[#ece9e1]">
               {product.images?.[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

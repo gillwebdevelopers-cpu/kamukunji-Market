@@ -41,13 +41,13 @@ export default function PayoutSettings({
   }
 
   return (
-    <section className="rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm">
+    <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
       <h2 className="text-xl font-semibold text-[#20251f]">Payout settings</h2>
       <p className="mt-1 text-sm leading-6 text-[#68716a]">
         Connect a Paystack-supported destination to receive split checkout payments.
       </p>
       {existingCode ? (
-        <p className="mt-5 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
+        <p className="mt-5 rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
           Payout account connected · {existingCode}
         </p>
       ) : (
@@ -61,7 +61,7 @@ export default function PayoutSettings({
                 if (event.target.value === "mobile_money") setSettlementBank("M-PESA");
                 else setSettlementBank("");
               }}
-              className="mt-2 w-full rounded-xl border border-[#deded6] bg-white px-3 py-3"
+              className="mt-2 w-full rounded-lg border border-[#deded6] bg-white px-3 py-3"
             >
               <option value="mobile_money">M-Pesa</option>
               <option value="till">Till or Paybill</option>
@@ -75,7 +75,7 @@ export default function PayoutSettings({
               value={settlementBank}
               onChange={(event) => setSettlementBank(event.target.value)}
               placeholder={method === "mobile_money" ? "M-PESA" : "Enter code from Paystack"}
-              className="mt-2 w-full rounded-xl border border-[#deded6] px-3 py-3"
+              className="mt-2 w-full rounded-lg border border-[#deded6] px-3 py-3"
             />
           </label>
           <label className="block text-sm font-medium text-[#343c36]">
@@ -90,7 +90,7 @@ export default function PayoutSettings({
               autoComplete="off"
               value={accountNumber}
               onChange={(event) => setAccountNumber(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-[#deded6] px-3 py-3"
+              className="mt-2 w-full rounded-lg border border-[#deded6] px-3 py-3"
               placeholder={method === "mobile_money" ? "2547XXXXXXXX" : "Account or Till number"}
             />
           </label>
@@ -103,7 +103,7 @@ export default function PayoutSettings({
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-[#176b45] px-4 py-3 font-semibold text-white hover:bg-[#115638] disabled:opacity-60"
+            className="w-full rounded-lg bg-[#176b45] px-4 py-3 font-semibold text-white hover:bg-[#115638] disabled:opacity-60"
           >
             {busy ? "Connecting Paystack…" : "Connect payout account"}
           </button>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Stainless steel 2 litre vacuum thermos flask</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#fbf9f4"/><stop offset="1" stop-color="#e7e2d9"/></linearGradient>
+    <linearGradient id="steel" x1="0" x2="1"><stop stop-color="#5a6269"/><stop offset=".18" stop-color="#f9fafb"/><stop offset=".4" stop-color="#aeb6bc"/><stop offset=".63" stop-color="#fff"/><stop offset="1" stop-color="#677078"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d8d2c7" d="M0 500h640v140H0z"/>
+  <ellipse cx="321" cy="523" rx="111" ry="23" fill="#706b61" opacity=".2"/>
+  <path d="M255 161h132v41l30 36v235c0 28-23 51-51 51h-90c-28 0-51-23-51-51V238l30-36z" fill="url(#steel)" stroke="#515b63" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M258 158h126v49H258z" fill="#253142" stroke="#111c29" stroke-width="8"/>
+  <path d="M269 125h104v36H269z" fill="#111c29" stroke="#050a10" stroke-width="7"/>
+  <path d="M268 245h111v181H268z" fill="#0b192c"/>
+  <path d="M278 256h91v156h-91z" fill="#122842" stroke="#f59e0b" stroke-width="4"/>
+  <path d="M284 267h79m-79 13h52" stroke="#fff" stroke-width="4" opacity=".7"/>
+  <text x="324" y="324" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">VACUUM</text>
+  <text x="324" y="354" text-anchor="middle" fill="#fbbf24" font-family="Arial,sans-serif" font-size="29" font-weight="800">2.0 L</text>
+  <text x="324" y="386" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="14">STAINLESS STEEL</text>
+  <path d="M250 237v220m144-215v213" stroke="#fff" stroke-width="6" opacity=".6"/>
+  <path d="M282 457h80v31h-80z" fill="#37414b"/>
+</svg>

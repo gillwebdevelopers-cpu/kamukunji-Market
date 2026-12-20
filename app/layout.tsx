@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Navbar from "@/components/Navbar";
+import Navbar, { BottomNavigation, NavigationProvider } from "@/components/Navbar";
 import { MarketplaceUIProvider } from "@/components/MarketplaceUIProvider";
 import "./globals.css";
 
@@ -26,11 +26,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col pb-20">
-        <MarketplaceUIProvider>
-          <Navbar />
-          {children}
-        </MarketplaceUIProvider>
+      <body className="min-h-full flex flex-col pb-16">
+        <NavigationProvider>
+          <MarketplaceUIProvider>
+            <Navbar />
+            {children}
+          </MarketplaceUIProvider>
+          <BottomNavigation />
+        </NavigationProvider>
       </body>
     </html>
   );

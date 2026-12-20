@@ -154,7 +154,7 @@ export default function ReviewSection({
   }
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">
@@ -168,7 +168,7 @@ export default function ReviewSection({
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </p>
       )}
@@ -242,14 +242,14 @@ export default function ReviewSection({
                   rows={4}
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
-                  className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
+                  className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
                   placeholder="Share a helpful, respectful review (up to 1,000 characters)"
                 />
               </label>
               <button
                 type="submit"
                 disabled={submitting || !comment.trim()}
-                className="mt-4 rounded-xl bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 rounded-lg bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Saving…" : ownReview ? "Update review" : "Post review"}
               </button>
@@ -257,7 +257,7 @@ export default function ReviewSection({
           ) : (
             <Link
               href="/login"
-              className="mt-6 inline-flex rounded-xl bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+              className="mt-6 inline-flex rounded-lg bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
             >
               Sign in to write a review
             </Link>

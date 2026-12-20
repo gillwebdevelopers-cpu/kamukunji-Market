@@ -190,7 +190,7 @@ export default function ShopDashboard() {
             {role === "super_admin" && (
               <Link
                 href="/admin"
-                className="rounded-full bg-[#20251f] px-4 py-2 text-sm font-semibold text-white hover:bg-black"
+                className="rounded-lg bg-[#20251f] px-4 py-2 text-sm font-semibold text-white hover:bg-black"
               >
                 Admin dashboard
               </Link>
@@ -198,7 +198,7 @@ export default function ShopDashboard() {
             <button
               type="button"
               onClick={signOut}
-              className="rounded-full border border-[#dcded6] px-4 py-2 text-sm font-medium text-[#343c36] hover:bg-white"
+              className="rounded-lg border border-[#dcded6] px-4 py-2 text-sm font-medium text-[#343c36] hover:bg-white"
             >
               Sign out
             </button>
@@ -222,7 +222,7 @@ export default function ShopDashboard() {
         ) : shop ? (
           <>
           <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-            <section className="rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm">
+            <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-sm text-[#68716a]">Your storefront</p>
@@ -240,7 +240,7 @@ export default function ShopDashboard() {
                   {shop.is_physically_open ? "Physically Open" : "Physically Closed"}
                 </span>
               </div>
-              <div className="mt-6 rounded-2xl bg-[#f7f5ef] p-5">
+              <div className="mt-6 rounded-lg bg-[#f7f5ef] p-5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#68716a]">
                   Public shop link
                 </p>
@@ -260,7 +260,7 @@ export default function ShopDashboard() {
                   ["Floor", shop.floor_number],
                   ["Stall", shop.stall_number],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-[#ece9e1] p-4">
+                  <div key={label} className="rounded-lg border border-[#ece9e1] p-4">
                     <p className="text-xs text-[#68716a]">{label}</p>
                     <p className="mt-1 font-medium text-[#343c36]">{value}</p>
                   </div>
@@ -274,7 +274,7 @@ export default function ShopDashboard() {
               )}
             </section>
 
-            <section className="rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm">
+            <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
               <h2 className="text-xl font-semibold text-[#20251f]">Storefront controls</h2>
               <p className="mt-1 text-sm leading-6 text-[#68716a]">
                 Your availability and color changes are published to the public shop.
@@ -283,7 +283,7 @@ export default function ShopDashboard() {
                 type="button"
                 disabled={busy}
                 onClick={toggleOpenStatus}
-                className={`mt-6 w-full rounded-xl px-5 py-3.5 font-semibold text-white transition disabled:opacity-60 ${
+                className={`mt-6 w-full rounded-lg px-5 py-3.5 font-semibold text-white transition disabled:opacity-60 ${
                   shop.is_physically_open
                     ? "bg-red-600 hover:bg-red-700"
                     : "bg-green-700 hover:bg-green-800"
@@ -294,7 +294,7 @@ export default function ShopDashboard() {
 
               <div className="mt-8 space-y-4">
                 <h3 className="font-semibold text-[#343c36]">Theme colors</h3>
-                <label className="flex items-center justify-between rounded-xl border border-[#deded6] px-4 py-3 text-sm text-[#343c36]">
+                <label className="flex items-center justify-between rounded-lg border border-[#deded6] px-4 py-3 text-sm text-[#343c36]">
                   Background color
                   <input
                     aria-label="Background color"
@@ -304,7 +304,7 @@ export default function ShopDashboard() {
                     className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent"
                   />
                 </label>
-                <label className="flex items-center justify-between rounded-xl border border-[#deded6] px-4 py-3 text-sm text-[#343c36]">
+                <label className="flex items-center justify-between rounded-lg border border-[#deded6] px-4 py-3 text-sm text-[#343c36]">
                   Accent color
                   <input
                     aria-label="Accent color"
@@ -318,7 +318,7 @@ export default function ShopDashboard() {
                   type="button"
                   disabled={busy}
                   onClick={saveTheme}
-                  className="w-full rounded-xl border border-[#176b45] px-5 py-3 font-semibold text-[#176b45] hover:bg-[#f1f8f3] disabled:opacity-60"
+                  className="w-full rounded-lg border border-[#176b45] px-5 py-3 font-semibold text-[#176b45] hover:bg-[#f1f8f3] disabled:opacity-60"
                 >
                   Save theme
                 </button>
@@ -343,20 +343,20 @@ export default function ShopDashboard() {
           <ProductManager shopId={shop.id} />
           </>
         ) : role === "super_admin" ? (
-          <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-8 shadow-sm">
+          <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-8 shadow-sm">
             <h2 className="text-xl font-semibold text-[#20251f]">Platform administration</h2>
             <p className="mt-2 text-sm leading-6 text-[#68716a]">
               Manage subscription settings, product verification, and registered shops.
             </p>
             <Link
               href="/admin"
-              className="mt-5 inline-flex rounded-xl bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
+              className="mt-5 inline-flex rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
             >
               Open admin dashboard
             </Link>
           </section>
         ) : role === "buyer" ? (
-          <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-8 shadow-sm">
+          <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-8 shadow-sm">
             <h2 className="text-xl font-semibold text-[#20251f]">You’re all set to shop</h2>
             <p className="mt-2 text-sm leading-6 text-[#68716a]">
               This account is set up as a Buyer. Create a Buyer &amp; Seller account
@@ -364,20 +364,20 @@ export default function ShopDashboard() {
             </p>
             <Link
               href="/"
-              className="mt-5 inline-flex rounded-xl bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
+              className="mt-5 inline-flex rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
             >
               Explore Kamukunji Market
             </Link>
           </section>
         ) : (
-          <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-8 shadow-sm">
+          <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-8 shadow-sm">
             <h2 className="text-xl font-semibold text-[#20251f]">No storefront yet</h2>
             <p className="mt-2 text-sm leading-6 text-[#68716a]">
               Set up your Kamukunji stall to create your public shop page.
             </p>
             <Link
               href="/onboarding/shop"
-              className="mt-5 inline-flex rounded-xl bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
+              className="mt-5 inline-flex rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
             >
               Create a storefront
             </Link>
@@ -387,7 +387,7 @@ export default function ShopDashboard() {
         {(error || notice) && (
           <p
             role={error ? "alert" : "status"}
-            className={`mt-6 rounded-xl px-4 py-3 text-sm ${
+            className={`mt-6 rounded-lg px-4 py-3 text-sm ${
               error ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"
             }`}
           >

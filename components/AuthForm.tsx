@@ -112,7 +112,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
   return (
     <main className="flex flex-1 items-center justify-center bg-[#f7f5ef] px-5 py-12">
-      <section className="w-full max-w-lg rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
+      <section className="w-full max-w-lg rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
         <Link href="/" className="text-sm font-bold tracking-wide text-[#176b45]">
           KAMUKUNJI MARKET
         </Link>
@@ -137,7 +137,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
                   required
                   name="full_name"
                   autoComplete="name"
-                  className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                  className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
                   placeholder="Your full name"
                 />
               </label>
@@ -148,7 +148,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
                   name="phone_number"
                   type="tel"
                   autoComplete="tel"
-                  className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                  className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
                   placeholder="+254 7XX XXX XXX"
                 />
               </label>
@@ -167,7 +167,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
                   ] as const).map(([value, title, detail]) => (
                     <label
                       key={value}
-                      className={`cursor-pointer rounded-xl border p-4 ${
+                      className={`cursor-pointer rounded-lg border p-4 ${
                         role === value
                           ? "border-[#176b45] bg-[#f1f8f3]"
                           : "border-[#deded6]"
@@ -201,7 +201,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
               name="email"
               type="email"
               autoComplete="email"
-              className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+              className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
               placeholder="you@example.com"
             />
           </label>
@@ -213,25 +213,25 @@ export default function AuthForm({ mode }: AuthFormProps) {
               type="password"
               autoComplete={isSignup ? "new-password" : "current-password"}
               minLength={8}
-              className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+              className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
               placeholder="At least 8 characters"
             />
           </label>
 
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </p>
           )}
           {message && (
-            <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">
+            <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
               {message}
             </p>
           )}
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-[#176b45] px-5 py-3.5 font-semibold text-white transition hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-lg bg-[#176b45] px-5 py-3.5 font-semibold text-white transition hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
           </button>

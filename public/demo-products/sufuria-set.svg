@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Polished aluminium Kenyan sufuria cooking pot set</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#faf9f5"/><stop offset="1" stop-color="#e7e3db"/></linearGradient>
+    <linearGradient id="metal" x1="0" x2="1"><stop stop-color="#777f84"/><stop offset=".18" stop-color="#fff"/><stop offset=".42" stop-color="#aeb6bb"/><stop offset=".68" stop-color="#f8fafb"/><stop offset="1" stop-color="#737b82"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d8d2c7" d="M0 500h640v140H0z"/>
+  <ellipse cx="320" cy="526" rx="216" ry="27" fill="#706b61" opacity=".2"/>
+  <g stroke="#677078" stroke-width="7" stroke-linejoin="round">
+    <path d="M104 417h151l-15 76H119z" fill="url(#metal)"/><path d="M95 414h171v15H95zm19-24h133v17H114z" fill="url(#metal)"/><path d="M104 439h-29m180 0h30" fill="none" stroke-width="11" stroke-linecap="round"/>
+    <path d="M242 361h184l-17 111H259z" fill="url(#metal)"/><path d="M230 357h209v18H230zm26-29h157v19H256z" fill="url(#metal)"/><path d="M242 390h-34m218 0h35" fill="none" stroke-width="12" stroke-linecap="round"/>
+    <path d="M403 412h134l-14 80h-107z" fill="url(#metal)"/><path d="M393 408h155v15H393zm19-25h117v17H412z" fill="url(#metal)"/><path d="M403 438h-27m161 0h28" fill="none" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="7" opacity=".75">
+    <path d="M131 403v63m22-63v63m22-63v63m22-63v63"/>
+    <path d="M283 375v77m30-77v77m31-77v77m30-77v77"/>
+    <path d="M425 422v56m23-56v56m23-56v56"/>
+  </g>
+  <g fill="#272d32" stroke="#777f84" stroke-width="5">
+    <path d="M279 322q55-43 110 0z"/><path d="M439 379q45-34 91 0z"/><path d="M128 383q50-38 100 0z"/>
+    <circle cx="334" cy="310" r="9"/><circle cx="485" cy="369" r="8"/><circle cx="178" cy="373" r="8"/>
+  </g>
+</svg>

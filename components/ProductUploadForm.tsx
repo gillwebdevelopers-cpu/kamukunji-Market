@@ -201,7 +201,7 @@ export default function ProductUploadForm() {
         <Link href="/dashboard" className="text-sm font-bold tracking-wide text-[#176b45]">
           ← Back to dashboard
         </Link>
-        <div className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
+        <div className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
             {shop?.name ?? "Your shop"}
           </p>
@@ -224,7 +224,7 @@ export default function ProductUploadForm() {
                     required
                     name="title"
                     maxLength={120}
-                    className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                    className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
                   />
                 </label>
                 <label className="block text-sm font-medium text-[#343c36]">
@@ -233,7 +233,7 @@ export default function ProductUploadForm() {
                     name="category"
                     required
                     defaultValue=""
-                    className="mt-2 w-full rounded-xl border border-[#deded6] bg-white px-4 py-3 outline-none focus:border-[#176b45]"
+                    className="mt-2 w-full rounded-lg border border-[#deded6] bg-white px-4 py-3 outline-none focus:border-[#176b45]"
                   >
                     <option value="" disabled>Select a category</option>
                     {categories.map((category) => (
@@ -256,14 +256,14 @@ export default function ProductUploadForm() {
                         min={min}
                         step={name === "minimum_order_quantity" ? "1" : "0.01"}
                         defaultValue={name === "minimum_order_quantity" ? "1" : undefined}
-                        className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                        className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
                       />
                     </label>
                   ))}
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-[#e9e4d8] p-5 sm:p-6">
+              <section className="rounded-lg border border-[#e9e4d8] p-5 sm:p-6">
                 <h2 className="font-semibold text-[#20251f]">Step A · Product photos</h2>
                 <p className="mt-1 text-sm leading-6 text-[#68716a]">
                   Upload 1–5 high-quality photos from your phone gallery.
@@ -284,14 +284,14 @@ export default function ProductUploadForm() {
                         key={url}
                         src={url}
                         alt={`Product photo ${index + 1}`}
-                        className="aspect-square w-full rounded-xl object-cover"
+                        className="aspect-square w-full rounded-lg object-cover"
                       />
                     ))}
                   </div>
                 )}
               </section>
 
-              <section className="rounded-2xl border border-[#e9e4d8] p-5 sm:p-6">
+              <section className="rounded-lg border border-[#e9e4d8] p-5 sm:p-6">
                 <h2 className="font-semibold text-[#20251f]">Step B · Live verification video</h2>
                 <p className="mt-1 text-sm leading-6 text-[#68716a]">
                   Use the camera prompt to record this product now. The publish button stays
@@ -316,14 +316,14 @@ export default function ProductUploadForm() {
               </section>
 
               {error && (
-                <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
                   {error}
                 </p>
               )}
               <button
                 type="submit"
                 disabled={loading || busy || !video || photos.length < 1 || photos.length > 5}
-                className="w-full rounded-xl bg-[#176b45] px-5 py-3.5 font-semibold text-white hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-lg bg-[#176b45] px-5 py-3.5 font-semibold text-white hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Uploading product…" : "Publish Product"}
               </button>

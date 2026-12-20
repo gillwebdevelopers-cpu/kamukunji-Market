@@ -31,6 +31,19 @@ type Shop = {
   is_sponsored: boolean;
 };
 
+function deduplicateSponsoredShops(shops: Shop[]) {
+  const seenNames = new Set<string>();
+  const seenSlugs = new Set<string>();
+  return shops.filter((shop) => {
+    const name = shop.name.trim().toLocaleLowerCase();
+    const slug = shop.slug.trim().toLocaleLowerCase();
+    if ((name && seenNames.has(name)) || (slug && seenSlugs.has(slug))) return false;
+    if (name) seenNames.add(name);
+    if (slug) seenSlugs.add(slug);
+    return true;
+  });
+}
+
 type Product = {
   id: string;
   shop_id: string;
@@ -76,7 +89,7 @@ function ProductCard({
   rating?: RatingSummary;
 }) {
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e9e4d8] bg-white shadow-sm">
+    <article className="overflow-hidden rounded-lg border border-[#e9e4d8] bg-white shadow-sm">
       <Link href={`/product/${product.id}`} className="block">
         {product.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -91,7 +104,7 @@ function ProductCard({
           </div>
         )}
       </Link>
-      <div className="p-5">
+      <div className="p-6">
         <div className="flex flex-wrap items-center gap-2">
           {ownShop && (
             <span className="rounded-full bg-[#f1f0eb] px-2.5 py-1 text-[11px] font-semibold text-[#566057]">
@@ -119,7 +132,7 @@ function ProductCard({
           Wholesale KES {Number(product.wholesale_price).toLocaleString()} · MOQ{" "}
           {product.minimum_order_quantity}
         </p>
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
           <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
           {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
         </p>
@@ -153,7 +166,7 @@ function ShopCard({
   return (
     <Link
       href={`/shop/${shop.slug}`}
-      className={`block rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-md ${
+      className={`block rounded-lg border p-5 transition hover:-translate-y-0.5 hover:shadow-md ${
         sponsored
           ? "border-[#f0c798] bg-[#fff8ed]"
           : "border-[#e9e4d8] bg-white"
@@ -339,7 +352,7 @@ export default function MarketplaceExplorer({
       shopById,
       visibleShops,
       visibleProducts,
-      sponsored: visibleShops.filter((shop) => shop.is_sponsored),
+      sponsored: deduplicateSponsoredShops(visibleShops.filter((shop) => shop.is_sponsored)),
       verifiedOpen: visibleShops.filter(
         (shop) => !shop.is_sponsored && shop.is_verified && shop.is_physically_open,
       ),
@@ -381,7 +394,7 @@ export default function MarketplaceExplorer({
         {filtersOpen && (
           <section
             aria-label="Marketplace filters"
-            className="mb-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-lg sm:p-6"
+            className="mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-lg sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="font-semibold text-[#0B192C]">Filter stalls and products</h2>
@@ -398,7 +411,7 @@ export default function MarketplaceExplorer({
                 aria-label="Filter by street"
                 value={filters.street}
                 onChange={(event) => updateFilter("street", event.target.value)}
-                className="rounded-xl border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
+                className="rounded-lg border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
               >
                 <option value="">All streets</option>
                 {streets.map((street) => <option key={street}>{street}</option>)}
@@ -407,7 +420,7 @@ export default function MarketplaceExplorer({
                 aria-label="Filter by building name"
                 value={filters.building}
                 onChange={(event) => updateFilter("building", event.target.value)}
-                className="rounded-xl border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
+                className="rounded-lg border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
               >
                 <option value="">All buildings</option>
                 {buildingOptions.map((building) => <option key={building}>{building}</option>)}
@@ -416,7 +429,7 @@ export default function MarketplaceExplorer({
                 aria-label="Filter by floor number"
                 value={filters.floor}
                 onChange={(event) => updateFilter("floor", event.target.value)}
-                className="rounded-xl border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
+                className="rounded-lg border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
               >
                 <option value="">All floors</option>
                 {floorOptions.map((floor) => <option key={floor}>{floor}</option>)}
@@ -425,12 +438,12 @@ export default function MarketplaceExplorer({
                 aria-label="Filter by product category"
                 value={filters.category}
                 onChange={(event) => updateFilter("category", event.target.value)}
-                className="rounded-xl border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
+                className="rounded-lg border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
               >
                 <option value="">All categories</option>
                 {categories.map((category) => <option key={category}>{category}</option>)}
               </select>
-              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#deded6] px-3 py-3 text-sm font-medium text-[#343c36]">
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-[#deded6] px-3 py-3 text-sm font-medium text-[#343c36]">
                 <input
                   type="checkbox"
                   checked={filters.inStock}
@@ -444,7 +457,7 @@ export default function MarketplaceExplorer({
         )}
 
         {error && (
-          <p role="alert" className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </p>
         )}
@@ -510,7 +523,7 @@ export default function MarketplaceExplorer({
                     ))}
                   </div>
                 ) : !directory ? (
-                  <p className="rounded-2xl border border-dashed border-[#d6d3c9] p-5 text-sm text-[#68716a]">
+                  <p className="rounded-lg border border-dashed border-[#d6d3c9] p-5 text-sm text-[#68716a]">
                     No other stalls match these filters.
                   </p>
                 ) : null}
@@ -531,8 +544,8 @@ export default function MarketplaceExplorer({
                   </Link>
                 </div>
                 {filtered.visibleProducts.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    {filtered.visibleProducts.map((product) => {
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    {filtered.visibleProducts.slice(0, 6).map((product) => {
                       const shop = filtered.shopById.get(product.shop_id);
                       return shop ? (
                         <ProductCard
@@ -546,7 +559,7 @@ export default function MarketplaceExplorer({
                     })}
                   </div>
                 ) : (
-                  <p className="rounded-2xl border border-dashed border-[#d6d3c9] p-6 text-sm text-[#68716a]">
+                  <p className="rounded-lg border border-dashed border-[#d6d3c9] p-6 text-sm text-[#68716a]">
                     No approved products match your search yet.
                   </p>
                 )}
@@ -572,7 +585,7 @@ export default function MarketplaceExplorer({
                         <Link
                           key={product.id}
                           href={`/fyp?videoId=${encodeURIComponent(product.id)}`}
-                          className="group relative aspect-[9/16] w-40 shrink-0 snap-start overflow-hidden rounded-2xl bg-[#0B192C] shadow-md sm:w-48"
+                          className="group relative aspect-[9/16] w-40 shrink-0 snap-start overflow-hidden rounded-lg bg-[#0B192C] shadow-md sm:w-48"
                         >
                           <video
                             src={product.verification_video_url ?? undefined}
@@ -584,7 +597,7 @@ export default function MarketplaceExplorer({
                             aria-label={`${product.title} video`}
                             className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105"
                           />
-                          <span className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-[#0B192C] shadow">
+                          <span className="absolute right-3 top-3 rounded-md bg-white/90 p-2 text-[#0B192C] shadow">
                             <Play aria-hidden="true" className="h-4 w-4 fill-current" />
                           </span>
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-3 pt-12 text-white">
@@ -601,8 +614,28 @@ export default function MarketplaceExplorer({
               </section>
             )}
 
+            {!directory && filtered.visibleProducts.length > 6 && (
+              <section className="mt-10">
+                <h2 className="mb-4 text-2xl font-semibold text-[#20251f]">More products</h2>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  {filtered.visibleProducts.slice(6).map((product) => {
+                    const shop = filtered.shopById.get(product.shop_id);
+                    return shop ? (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        shop={shop}
+                        ownShop={Boolean(userId && shop.owner_id === userId)}
+                        rating={productRatings[product.id]}
+                      />
+                    ) : null;
+                  })}
+                </div>
+              </section>
+            )}
+
             {directory && filtered.visibleShops.length === 0 && (
-              <p className="mt-8 rounded-2xl border border-dashed border-[#d6d3c9] p-6 text-sm text-[#68716a]">
+              <p className="mt-8 rounded-lg border border-dashed border-[#d6d3c9] p-6 text-sm text-[#68716a]">
                 No shops match your search and filters.
               </p>
             )}

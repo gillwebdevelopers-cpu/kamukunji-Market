@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 
-export default function BuyNowButton({ productId }: { productId: string }) {
+export default function BuyNowButton({
+  productId,
+  compact = false,
+}: {
+  productId: string;
+  compact?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
@@ -41,9 +47,11 @@ export default function BuyNowButton({ productId }: { productId: string }) {
         type="button"
         disabled={busy || !publicKey}
         onClick={() => void beginCheckout()}
-        className="w-full rounded-xl bg-[#f1b287] px-4 py-3 font-bold text-[#253128] transition hover:bg-[#ffc69e] disabled:cursor-not-allowed disabled:opacity-60"
+        className={`w-full ${
+          compact ? "rounded-md px-3 py-2 text-xs" : "rounded-lg px-4 py-3"
+        } bg-[#f1b287] font-bold text-[#253128] transition hover:bg-[#ffc69e] disabled:cursor-not-allowed disabled:opacity-60`}
       >
-        {busy ? "Starting secure checkout…" : "Buy Now (M-Pesa)"}
+        {busy ? "Starting secure checkout…" : compact ? "Buy Now" : "Buy Now (M-Pesa)"}
       </button>
       {error && <p role="alert" className="mt-2 text-sm text-red-200">{error}</p>}
     </div>

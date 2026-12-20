@@ -209,7 +209,7 @@ export default function AdminDashboard() {
         {(error || notice) && (
           <p
             role={error ? "alert" : "status"}
-            className={`mt-6 rounded-xl px-4 py-3 text-sm ${
+            className={`mt-6 rounded-lg px-4 py-3 text-sm ${
               error ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"
             }`}
           >
@@ -221,7 +221,7 @@ export default function AdminDashboard() {
           <p className="mt-8 text-sm text-[#68716a]">Loading admin data…</p>
         ) : (
           <>
-            <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
+            <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-semibold text-[#20251f]">Free subscription controls</h2>
               <p className="mt-1 text-sm text-[#68716a]">
                 Set the number of free shop subscriptions remaining and each trial’s duration.
@@ -235,7 +235,7 @@ export default function AdminDashboard() {
                     step="1"
                     value={freeShops}
                     onChange={(event) => setFreeShops(event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3"
+                    className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3"
                   />
                 </label>
                 <label className="block text-sm font-medium text-[#343c36]">
@@ -246,21 +246,21 @@ export default function AdminDashboard() {
                     step="1"
                     value={trialDays}
                     onChange={(event) => setTrialDays(event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-[#deded6] px-4 py-3"
+                    className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3"
                   />
                 </label>
                 <button
                   type="button"
                   disabled={busy === "settings"}
                   onClick={() => void saveSettings()}
-                  className="rounded-xl bg-[#176b45] px-5 py-3 font-semibold text-white disabled:opacity-60"
+                  className="rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white disabled:opacity-60"
                 >
                   {busy === "settings" ? "Saving…" : "Save settings"}
                 </button>
               </div>
             </section>
 
-            <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
+            <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold text-[#20251f]">Product verification queue</h2>
@@ -271,13 +271,13 @@ export default function AdminDashboard() {
                 <span className="text-sm text-[#68716a]">{products.length} products</span>
               </div>
               {products.length === 0 ? (
-                <p className="mt-5 rounded-xl bg-[#f7f5ef] p-5 text-sm text-[#68716a]">
+                <p className="mt-5 rounded-lg bg-[#f7f5ef] p-5 text-sm text-[#68716a]">
                   No products have been submitted yet.
                 </p>
               ) : (
                 <div className="mt-5 space-y-5">
                   {products.map((product) => (
-                    <article key={product.id} className="rounded-2xl border border-[#ece9e1] p-4 sm:p-5">
+                    <article key={product.id} className="rounded-lg border border-[#ece9e1] p-4 sm:p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h3 className="font-semibold text-[#20251f]">{product.title}</h3>
@@ -302,7 +302,7 @@ export default function AdminDashboard() {
                                 key={`${product.id}-${index}`}
                                 src={image}
                                 alt={`${product.title} photo ${index + 1}`}
-                                className="aspect-square w-full rounded-xl object-cover"
+                                className="aspect-square w-full rounded-lg object-cover"
                               />
                             ))}
                           </div>
@@ -316,7 +316,7 @@ export default function AdminDashboard() {
                             playsInline
                             preload="metadata"
                             src={product.verification_video_url}
-                            className="max-h-80 w-full rounded-xl bg-black"
+                            className="max-h-80 w-full rounded-lg bg-black"
                           >
                             Your browser does not support video playback.
                           </video>
@@ -351,7 +351,7 @@ export default function AdminDashboard() {
               )}
             </section>
 
-            <section className="mt-8 rounded-3xl border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
+            <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-semibold text-[#20251f]">Registered shops</h2>
               <div className="mt-5 divide-y divide-[#ece9e1]">
                 {shops.map((shop) => (

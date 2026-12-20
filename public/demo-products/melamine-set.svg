@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Red and white patterned melamine dinnerware set</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#faf8f3"/><stop offset="1" stop-color="#e7e1d7"/></linearGradient>
+    <linearGradient id="plate"><stop stop-color="#fff"/><stop offset="1" stop-color="#e8e6e2"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d8d2c7" d="M0 501h640v139H0z"/>
+  <ellipse cx="321" cy="521" rx="216" ry="27" fill="#726b5e" opacity=".18"/>
+  <g stroke="#c6c2bc" stroke-width="5">
+    <ellipse cx="250" cy="415" rx="147" ry="51" fill="#c7c4c0"/>
+    <ellipse cx="250" cy="392" rx="147" ry="51" fill="url(#plate)" stroke="#d32432" stroke-width="10"/>
+    <ellipse cx="250" cy="392" rx="119" ry="37" fill="none" stroke="#d32432" stroke-width="5"/>
+    <ellipse cx="250" cy="392" rx="88" ry="26" fill="none" stroke="#d32432" stroke-width="4"/>
+    <ellipse cx="421" cy="435" rx="106" ry="37" fill="#cac7c3"/>
+    <ellipse cx="421" cy="415" rx="106" ry="37" fill="url(#plate)" stroke="#d32432" stroke-width="8"/>
+    <ellipse cx="421" cy="415" rx="82" ry="25" fill="none" stroke="#d32432" stroke-width="4"/>
+  </g>
+  <g fill="#c91f2d">
+    <path d="m147 393 12-11 12 11-12 11zm38 11 10-10 10 10-10 10zm50-22 11-11 11 11-11 11zm49 17 10-10 10 10-10 10zm-17 24 10-10 10 10-10 10z"/>
+    <path d="m367 414 10-10 10 10-10 10zm42 14 9-9 9 9-9 9zm38-31 10-10 10 10-10 10z"/>
+  </g>
+  <path d="M262 199h115c24 0 42 17 42 39v85H220v-85c0-22 18-39 42-39z" fill="#fff" stroke="#c5c0b9" stroke-width="6"/>
+  <path d="M239 284h161v39H239z" fill="#d22532"/>
+  <path d="M258 221h121m-121 28h121" stroke="#d22532" stroke-width="7" stroke-linecap="round"/>
+  <path d="M233 182c0-31 25-56 56-56h59c31 0 56 25 56 56v17H233z" fill="#fff" stroke="#c5c0b9" stroke-width="6"/>
+  <path d="M247 178h142m-123-34v31m47-31v31m47-31v31" stroke="#d22532" stroke-width="7" stroke-linecap="round"/>
+</svg>

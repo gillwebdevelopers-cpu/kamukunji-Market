@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Pair of high-top canvas sneakers</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#faf8f3"/><stop offset="1" stop-color="#e7e2d9"/></linearGradient>
+    <linearGradient id="canvas" x2="1" y2="1"><stop stop-color="#345a81"/><stop offset=".55" stop-color="#193957"/><stop offset="1" stop-color="#0b192c"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d8d2c7" d="M0 500h640v140H0z"/>
+  <ellipse cx="319" cy="515" rx="230" ry="28" fill="#706b61" opacity=".2"/>
+  <g transform="rotate(-8 260 360)">
+    <path d="M121 271h115l21 74c10 35 33 58 69 70l89 29c24 8 33 23 25 39-5 10-19 17-39 17H139c-27 0-44-11-44-29v-82c0-31 10-61 26-89z" fill="url(#canvas)" stroke="#0a1726" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M117 273h124l16 56H107z" fill="#294a6b" stroke="#0b192c" stroke-width="7"/>
+    <path d="M126 291h91m-98 17h103m-111 17h111m-109 21h119m-103 18h107" stroke="#f8f6f1" stroke-width="7"/>
+    <path d="m149 287 50 22m-56-3 51 23m-55-3 51 24m-47-4 48 23m-37-4 45 21" stroke="#fff" stroke-width="4"/>
+    <path d="M103 431h330c15 0 23 10 19 21-4 12-18 17-39 17H136c-27 0-41-8-41-22 0-9 3-13 8-16z" fill="#f8f6f1" stroke="#b8b7b2" stroke-width="7"/>
+    <path d="M113 452h319" stroke="#d3d0ca" stroke-width="5"/>
+    <path d="M281 372q23-19 46 2l-15 23h-26z" fill="#f1c84a" stroke="#fff0b0" stroke-width="4"/>
+    <circle cx="140" cy="386" r="28" fill="#f8f6f1" stroke="#d2d0cb" stroke-width="5"/>
+    <path d="M140 367v38m-19-19h38" stroke="#d7b24e" stroke-width="4"/>
+  </g>
+  <g transform="rotate(13 444 351)">
+    <path d="M381 272h95l20 69c10 34 28 55 60 70l41 18c22 9 30 24 23 39-5 10-18 16-36 16H386c-25 0-40-11-40-29v-88c0-34 12-68 35-95z" fill="url(#canvas)" stroke="#0a1726" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M378 275h103l14 53H362z" fill="#294a6b" stroke="#0b192c" stroke-width="7"/>
+    <path d="M387 291h75m-91 17h99m-103 17h102m-86 21h91m-82 18h83" stroke="#f8f6f1" stroke-width="7"/>
+    <path d="m397 286 48 22m-56-3 51 23m-54-3 49 24m-43-5 45 22m-33-4 40 20" stroke="#fff" stroke-width="4"/>
+    <path d="M355 432h268c15 0 23 10 19 21-4 12-17 17-37 17H387c-25 0-39-8-39-22 0-8 2-13 7-16z" fill="#f8f6f1" stroke="#b8b7b2" stroke-width="7"/>
+    <path d="M367 453h259" stroke="#d3d0ca" stroke-width="5"/>
+    <circle cx="400" cy="385" r="27" fill="#f8f6f1" stroke="#d2d0cb" stroke-width="5"/>
+    <path d="M400 367v36m-18-18h36" stroke="#d7b24e" stroke-width="4"/>
+  </g>
+</svg>

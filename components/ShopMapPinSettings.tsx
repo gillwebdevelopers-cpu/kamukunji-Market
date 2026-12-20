@@ -67,7 +67,7 @@ export default function ShopMapPinSettings({
   }
 
   return (
-    <section className="rounded-3xl border border-[#e9e4d8] bg-white p-7 shadow-sm">
+    <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
       <h2 className="text-xl font-semibold text-[#20251f]">Market map pin</h2>
       <p className="mt-1 text-sm leading-6 text-[#68716a]">
         Add your stall coordinates so buyers can find its precise position.
@@ -83,7 +83,7 @@ export default function ShopMapPinSettings({
               value={latitude}
               onChange={(event) => setLatitude(event.target.value)}
               placeholder="-1.2858"
-              className="mt-2 w-full rounded-xl border border-[#deded6] px-3 py-3"
+              className="mt-2 w-full rounded-lg border border-[#deded6] px-3 py-3"
             />
           </label>
           <label className="text-sm font-medium text-[#343c36]">
@@ -94,7 +94,7 @@ export default function ShopMapPinSettings({
               value={longitude}
               onChange={(event) => setLongitude(event.target.value)}
               placeholder="36.8355"
-              className="mt-2 w-full rounded-xl border border-[#deded6] px-3 py-3"
+              className="mt-2 w-full rounded-lg border border-[#deded6] px-3 py-3"
             />
           </label>
         </div>
@@ -111,7 +111,7 @@ export default function ShopMapPinSettings({
         <button
           type="submit"
           disabled={busy}
-          className="block w-full rounded-xl border border-[#176b45] px-4 py-3 font-semibold text-[#176b45] hover:bg-[#f1f8f3] disabled:opacity-60"
+          className="block w-full rounded-lg border border-[#176b45] px-4 py-3 font-semibold text-[#176b45] hover:bg-[#f1f8f3] disabled:opacity-60"
         >
           {busy ? "Saving map pin…" : "Save map pin"}
         </button>

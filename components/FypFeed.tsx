@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MapPin, Volume2, VolumeX } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import BuyNowButton from "@/components/BuyNowButton";
 
@@ -52,68 +52,46 @@ function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
     return () => observer.disconnect();
   }, []);
 
-  function toggleSound() {
-    setMuted((current) => !current);
-  }
-
   return (
-    <article className="relative flex h-full snap-start snap-always items-end justify-center overflow-hidden bg-[#101713]">
+    <article className="relative flex h-full snap-start snap-always items-end justify-center overflow-hidden bg-black">
       <video
         ref={videoRef}
         src={product.verification_video_url}
         poster={product.images?.[0]}
-        className="absolute inset-0 h-full w-full object-contain"
+        className="absolute inset-0 h-full w-full object-cover"
         autoPlay
         muted={muted}
         loop
         playsInline
         preload="metadata"
         aria-label={`${product.title} at ${shop.name}`}
-        onClick={toggleSound}
+        onClick={() => setMuted((current) => !current)}
       />
-      <button
-        type="button"
-        onClick={toggleSound}
-        aria-label={muted ? "Turn video sound on" : "Mute video"}
-        className="absolute right-4 top-4 z-10 rounded-full bg-black/55 p-3 text-white backdrop-blur"
-      >
-        {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-      </button>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
-      <div className="relative z-10 w-full max-w-3xl px-5 pb-7 pt-24 text-white sm:px-8 sm:pb-10">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-            {product.category}
-          </span>
-          {!product.in_stock && (
-            <span className="rounded-full bg-red-600/90 px-3 py-1 text-xs font-semibold">
-              Out of stock
-            </span>
-          )}
-        </div>
-        <h2 className="mt-3 text-2xl font-bold sm:text-4xl">{product.title}</h2>
-        <Link href={`/shop/${shop.slug}`} className="mt-2 inline-block text-lg font-semibold hover:underline">
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 text-white">
+        <Link
+          href={`/shop/${shop.slug}`}
+          className="inline-block text-sm font-bold hover:underline"
+        >
           {shop.name}
         </Link>
-        <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
-          <MapPin aria-hidden="true" className="h-4 w-4" />
-          {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-white/85">
+          <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
+          </span>
         </p>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1">
-          <p className="font-bold">Retail KES {Number(product.retail_price).toLocaleString()}</p>
-          <p className="text-sm text-white/80">
-            Wholesale KES {Number(product.wholesale_price).toLocaleString()} · MOQ{" "}
-            {product.minimum_order_quantity}
-          </p>
-        </div>
-        <div className="pointer-events-auto mt-5 grid gap-3 sm:grid-cols-2">
+        <p className="mt-1 text-xs font-semibold text-amber-300">
+          Retail KES {Number(product.retail_price).toLocaleString()} · Wholesale KES{" "}
+          {Number(product.wholesale_price).toLocaleString()}
+        </p>
+        <div className="pointer-events-auto mt-3 grid grid-cols-2 gap-2">
           <Link
             href={`/shop/${shop.slug}`}
-            className="rounded-xl border border-white/60 px-4 py-3 text-center font-semibold text-white backdrop-blur transition hover:bg-white/10"
+            className="rounded-md border border-white/60 px-3 py-2 text-center text-xs font-semibold text-white backdrop-blur transition hover:bg-white/10"
           >
             Visit Stall
           </Link>
-          <BuyNowButton productId={product.id} />
+          <BuyNowButton productId={product.id} compact />
         </div>
       </div>
     </article>
@@ -192,7 +170,7 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
 
   if (loading) {
     return (
-      <main className="flex min-h-[calc(100dvh-12rem)] items-center justify-center bg-[#0B192C] text-white md:min-h-[calc(100dvh-9rem)]">
+      <main className="flex h-[calc(100dvh-4rem)] items-center justify-center bg-black text-white">
         Loading market videos…
       </main>
     );
@@ -200,7 +178,7 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
 
   if (error || feedProducts.length === 0) {
     return (
-      <main className="flex min-h-[calc(100dvh-12rem)] flex-col items-center justify-center gap-3 bg-[#0B192C] px-5 text-center text-white md:min-h-[calc(100dvh-9rem)]">
+      <main className="flex h-[calc(100dvh-4rem)] flex-col items-center justify-center gap-3 bg-black px-5 text-center text-white">
         <h1 className="text-2xl font-semibold">Kamukunji FYP</h1>
         <p className="max-w-md text-sm text-white/70">
           {error || "No approved product videos are available yet. Check back soon."}
@@ -213,14 +191,14 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
   }
 
   return (
-    <main className="h-[calc(100dvh-12rem)] snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-[#0B192C] md:h-[calc(100dvh-9rem)]">
+    <main className="h-[calc(100dvh-4rem)] w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-black">
       {orderedFeedProducts.map((product) => {
         const shop = shopById.get(product.shop_id);
         return shop ? (
           <div
             key={product.id}
             id={`fyp-${product.id}`}
-            className="h-full min-h-[calc(100dvh-12rem)] snap-start snap-always md:min-h-[calc(100dvh-9rem)]"
+            className="h-full snap-start snap-always"
           >
             <VideoSlide product={product} shop={shop} />
           </div>

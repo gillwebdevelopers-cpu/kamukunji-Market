@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">Red and midnight blue heavy-duty plastic chairs</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#f8f6f0"/><stop offset="1" stop-color="#e8e4da"/></linearGradient>
+    <linearGradient id="red" x2="1" y2="1"><stop stop-color="#f04b45"/><stop offset="1" stop-color="#a91625"/></linearGradient>
+    <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#294566"/><stop offset="1" stop-color="#0b192c"/></linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h640v640H0z"/><path fill="#d5d0c5" d="M0 493h640v147H0z"/>
+  <ellipse cx="320" cy="517" rx="218" ry="30" fill="#9b968b" opacity=".22"/>
+  <g stroke="#761522" stroke-linejoin="round" stroke-width="8">
+    <path fill="url(#red)" d="M178 132c-30 0-51 24-51 54v152h184V186c0-30-21-54-51-54z"/>
+    <path fill="#ef6258" d="M143 334h152l29 78H127z"/>
+    <path fill="none" stroke="#f88b7d" stroke-width="7" d="M161 159v147m35-150v150m37-150v150m-71 28 13 47m42-47-2 47m40-47-17 47"/>
+    <path fill="none" stroke="#821724" stroke-width="12" d="m143 411-26 99m158-99 31 99m-167-94 15 94m89-94-12 94"/>
+  </g>
+  <g stroke="#071322" stroke-linejoin="round" stroke-width="8">
+    <path fill="url(#blue)" d="M349 158c-29 0-50 24-50 54v132h180V212c0-30-21-54-50-54z"/>
+    <path fill="#203c5a" d="M318 344h150l29 74H302z"/>
+    <path fill="none" stroke="#496684" stroke-width="7" d="M332 184v128m36-130v130m37-130v130m-71 29 13 45m43-45-2 45m41-45-16 45"/>
+    <path fill="none" stroke="#071322" stroke-width="12" d="m318 418-25 91m155-91 31 91m-166-87 14 87m88-87-12 87"/>
+  </g>
+  <path fill="#fff" opacity=".25" d="M127 326h184v10H127zm175 10h166v10H302z"/>
+</svg>
