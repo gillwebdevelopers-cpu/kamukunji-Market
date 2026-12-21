@@ -98,10 +98,12 @@ $$;
 
 revoke all on function public.guard_review_identity() from public, anon, authenticated;
 
+drop trigger if exists guard_product_review_identity on public.product_reviews;
 create trigger guard_product_review_identity
 before update on public.product_reviews
 for each row execute function public.guard_review_identity();
 
+drop trigger if exists guard_shop_review_identity on public.shop_reviews;
 create trigger guard_shop_review_identity
 before update on public.shop_reviews
 for each row execute function public.guard_review_identity();

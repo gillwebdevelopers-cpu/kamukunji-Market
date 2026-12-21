@@ -97,6 +97,82 @@ create table if not exists public.store_ads (
   updated_at timestamptz not null default timezone('utc', now())
 );
 
+alter table public.store_ads
+  add column if not exists category text,
+  add column if not exists daily_spend_kes numeric(12, 2) not null default 0,
+  add column if not exists spend_day date not null default current_date,
+  add column if not exists search_keywords text[] not null default '{}',
+  add column if not exists click_count integer not null default 0,
+  add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'store_ads' and column_name = 'storefront_preview_url'
+  ) then
+    alter table public.store_ads alter column storefront_preview_url drop not null;
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'store_ads' and column_name = 'featured_categories'
+  ) then
+    alter table public.store_ads alter column featured_categories drop not null;
+    execute 'update public.store_ads set category = featured_categories[1] where category is null and cardinality(featured_categories) > 0';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'store_ads' and column_name = 'keywords'
+  ) then
+    alter table public.store_ads alter column keywords drop not null;
+    execute 'update public.store_ads set search_keywords = keywords where keywords is not null';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'store_ads' and column_name = 'spent_today_kes'
+  ) then
+    execute 'update public.store_ads set daily_spend_kes = spent_today_kes where spent_today_kes is not null';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'store_ads' and column_name = 'clicks_count'
+  ) then
+    execute 'update public.store_ads set click_count = clicks_count where clicks_count is not null';
+  end if;
+end;
+$$;
+
+update public.store_ads
+set category = 'Utensils & Kitchenware'
+where category is null or btrim(category) = '';
+alter table public.store_ads
+  alter column category set default 'Utensils & Kitchenware',
+  alter column category set not null,
+  alter column is_active set default false;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.store_ads'::regclass
+      and conname = 'store_ads_cpc_within_daily_budget'
+  ) then
+    alter table public.store_ads
+      add constraint store_ads_cpc_within_daily_budget
+      check (max_cpc_kes <= daily_budget_kes) not valid;
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.store_ads'::regclass
+      and conname = 'store_ads_keywords_limited'
+  ) then
+    alter table public.store_ads
+      add constraint store_ads_keywords_limited
+      check (cardinality(search_keywords) <= 20) not valid;
+  end if;
+end;
+$$;
+
 create index if not exists store_ads_active_category_idx
   on public.store_ads (category, max_cpc_kes desc) where is_active;
 create index if not exists store_ads_shop_created_idx
