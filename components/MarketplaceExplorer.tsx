@@ -10,6 +10,7 @@ import AddToCartButton from "@/components/AddToCartButton";
 import FollowShopButton from "@/components/FollowShopButton";
 import { getAdClickVisitorKey, recordMarketInterest } from "@/lib/interest";
 import { useMarketInterest } from "@/lib/useMarketInterest";
+import { getKenyaWhatsAppUrl } from "@/lib/whatsapp";
 
 const streets = ["Landhies Rd", "Sakwa Rd", "Digo Rd", "Mfangano St"];
 const categories = [
@@ -214,7 +215,7 @@ function ShopDirectoryCard({
   rating?: RatingSummary;
 }) {
   const categoriesForShop = [...new Set(products.map((product) => product.category))].slice(0, 5);
-  const phone = (shop?.whatsapp_number ?? "").replace(/\D/g, "");
+  const whatsAppUrl = getKenyaWhatsAppUrl(shop.whatsapp_number);
   return (
     <article className="overflow-hidden border border-slate-200 bg-white shadow-sm">
       {shop.storefront_image_url ? (
@@ -259,8 +260,8 @@ function ShopDirectoryCard({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
           <Link href={`/shop/${shop.slug}`} className="text-sm font-semibold text-[#0B192C] hover:underline">Visit stall</Link>
-          {phone && (
-            <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className="border border-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
+          {whatsAppUrl && (
+            <a href={whatsAppUrl} target="_blank" rel="noreferrer" className="border border-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
               WhatsApp
             </a>
           )}

@@ -19,7 +19,7 @@ type Shop = {
   stall_number: string;
   theme_config: {
     backgroundColor?: string;
-    accentColor?: string;
+    textColor?: string;
   } | null;
   is_physically_open: boolean;
   subscription_expires_at: string | null;
@@ -40,8 +40,9 @@ export default function ShopDashboard() {
   const router = useRouter();
   const [shop, setShop] = useState<Shop | null>(null);
   const [role, setRole] = useState<string | null>(null);
+  const [ownerId, setOwnerId] = useState("");
   const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
-  const [accentColor, setAccentColor] = useState("#F59E0B");
+  const [textColor, setTextColor] = useState("#0B192C");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +50,7 @@ export default function ShopDashboard() {
   const [activeTab, setActiveTab] = useState<"store" | "admin">("store");
   const [storefrontImageUrl, setStorefrontImageUrl] = useState("");
   const [heroBannerUrl, setHeroBannerUrl] = useState("");
+  const [heroBannerFile, setHeroBannerFile] = useState<File | null>(null);
   const [slogan, setSlogan] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
 
@@ -71,6 +73,7 @@ export default function ShopDashboard() {
         .maybeSingle();
       if (profileError) throw profileError;
       if (!active) return;
+      setOwnerId(authData.session.user.id);
       setRole(profile?.role ?? "buyer");
 
       const { data, error: shopError } = await supabase
@@ -99,7 +102,9 @@ export default function ShopDashboard() {
       setBackgroundColor(
         isColor(currentShop.theme_config?.backgroundColor, "#FFFFFF"),
       );
-      setAccentColor(isColor(currentShop.theme_config?.accentColor, "#F59E0B"));
+      setTextColor(
+        isColor(currentShop.theme_config?.textColor, "#0B192C"),
+      );
 
       channel = supabase
         .channel(`dashboard-shop-${currentShop.id}`)
@@ -141,7 +146,7 @@ export default function ShopDashboard() {
     setNotice("");
     const { data, error: updateError } = await supabase
       .from("shops")
-      .update({ theme_config: { backgroundColor, accentColor } })
+      .update({ theme_config: { backgroundColor, textColor, accentColor: textColor } })
       .eq("id", shop.id)
       .select(
         "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
@@ -190,27 +195,45 @@ export default function ShopDashboard() {
     setError("");
     setNotice("");
     const savedImage = storefrontImageUrl.trim();
-    const savedBanner = heroBannerUrl.trim();
+    let savedBanner = heroBannerUrl.trim();
     const savedSlogan = slogan.trim();
     const savedPhone = whatsappNumber.trim();
-    const { error: updateError } = await supabase.from("shops").update({
-      storefront_image_url: savedImage || null,
-      hero_banner_url: savedBanner || null,
-      slogan: savedSlogan,
-      whatsapp_number: savedPhone,
-    }).eq("id", shop.id);
-    if (updateError) setError(updateError.message);
-    else {
-      setShop((current) => current ? {
-        ...current,
-        storefront_image_url: savedImage,
-        hero_banner_url: savedBanner,
-        slogan: savedSlogan,
-        whatsapp_number: savedPhone,
-      } : current);
+    try {
+      if (heroBannerFile) {
+        if (!heroBannerFile.type.startsWith("image/") || heroBannerFile.size > 10 * 1024 * 1024) {
+          throw new Error("Choose an image no larger than 10 MB.");
+        }
+        const path = `${ownerId}/${crypto.randomUUID()}-${heroBannerFile.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+        const { error: uploadError } = await supabase.storage
+          .from("product-images")
+          .upload(path, heroBannerFile, { contentType: heroBannerFile.type, upsert: false });
+        if (uploadError) throw uploadError;
+        savedBanner = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+      }
+
+      const { data, error: updateError } = await supabase
+        .from("shops")
+        .update({
+          storefront_image_url: savedImage || null,
+          hero_banner_url: savedBanner || null,
+          slogan: savedSlogan,
+          whatsapp_number: savedPhone,
+        })
+        .eq("id", shop.id)
+        .select(
+          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
+        )
+        .single();
+      if (updateError) throw updateError;
+      setShop(data as Shop);
+      setHeroBannerUrl(savedBanner);
+      setHeroBannerFile(null);
       setNotice("Storefront details saved.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not save storefront details.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   async function signOut() {
@@ -365,12 +388,12 @@ export default function ShopDashboard() {
                   />
                 </label>
                 <label className="flex items-center justify-between rounded-lg border border-[#deded6] px-4 py-3 text-sm text-[#343c36]">
-                  Accent color
+                  Text color
                   <input
-                    aria-label="Accent color"
+                    aria-label="Text color"
                     type="color"
-                    value={accentColor}
-                    onChange={(event) => setAccentColor(event.target.value)}
+                    value={textColor}
+                    onChange={(event) => setTextColor(event.target.value)}
                     className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent"
                   />
                 </label>
@@ -388,6 +411,17 @@ export default function ShopDashboard() {
                 {!storefrontImageUrl && <p className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Add a storefront photo so buyers can recognize your stall.</p>}
                 {!heroBannerUrl && <p className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Add a wide hero banner to make your storefront stand out.</p>}
                 <label className="block text-sm font-medium">Storefront photo URL<input type="url" value={storefrontImageUrl} onChange={(event) => setStorefrontImageUrl(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="https://…" /></label>
+                <label className="block text-sm font-medium">Upload hero banner<input type="file" accept="image/*" onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  if (file && (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)) {
+                    setError("Choose an image no larger than 10 MB.");
+                    setHeroBannerFile(null);
+                    event.target.value = "";
+                    return;
+                  }
+                  setError("");
+                  setHeroBannerFile(file);
+                }} className="mt-1 block w-full border border-slate-300 px-3 py-2" /></label>
                 <label className="block text-sm font-medium">Hero banner URL<input type="url" value={heroBannerUrl} onChange={(event) => setHeroBannerUrl(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="https://…" /></label>
                 <label className="block text-sm font-medium">Store slogan<input maxLength={180} value={slogan} onChange={(event) => setSlogan(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="Your Kamukunji promise" /></label>
                 <label className="block text-sm font-medium">WhatsApp number<input type="tel" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="+254…" /></label>

@@ -30,6 +30,8 @@ type Shop = {
   building_name: string;
   floor_number: string;
   stall_number: string;
+  map_latitude: number | null;
+  map_longitude: number | null;
 };
 
 export default function ProductDetail({ productId }: { productId: string }) {
@@ -58,7 +60,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
 
       const { data: shopData, error: shopError } = await supabase
         .from("shops")
-        .select("id,name,slug,street,building_name,floor_number,stall_number")
+        .select("id,name,slug,street,building_name,floor_number,stall_number,map_latitude,map_longitude")
         .eq("id", productData.shop_id)
         .maybeSingle();
       if (shopError) throw shopError;
@@ -211,6 +213,13 @@ export default function ProductDetail({ productId }: { productId: string }) {
               <MapPin aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-amber-600" />
               {shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
             </p>
+            <Link
+              href={`/map?shopId=${encodeURIComponent(shop.id)}&directions=1`}
+              className="mt-3 flex items-center justify-center gap-2 border border-[#0B192C] px-4 py-3 text-sm font-semibold text-[#0B192C] hover:bg-slate-50"
+            >
+              <MapPin aria-hidden="true" className="h-4 w-4" />
+              Get Location
+            </Link>
           </section>
         </div>
         <div className="mt-10">

@@ -15,7 +15,18 @@ async function ProtectedAdminDashboard() {
     .eq("id", authData.user.id)
     .maybeSingle();
   if (profileError) throw profileError;
-  if (profile?.role !== "super_admin") redirect("/dashboard");
+  if (profile?.role !== "super_admin") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f7f5ef] px-5">
+        <section className="max-w-md rounded-lg border border-[#e9e4d8] bg-white p-8 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-[#20251f]">Admin access required</h1>
+          <p className="mt-2 text-sm leading-6 text-[#68716a]">
+            This account does not have Super Admin permissions.
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   return <AdminDashboard />;
 }

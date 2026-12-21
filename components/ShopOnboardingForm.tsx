@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import ShopLocationPicker, { type ShopCoordinate } from "@/components/ShopLocationPicker";
 
 function getErrorMessage(error: unknown): string {
   if (
@@ -26,7 +27,9 @@ export default function ShopOnboardingForm() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
   const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
-  const [accentColor, setAccentColor] = useState("#F59E0B");
+  const [textColor, setTextColor] = useState("#0B192C");
+  const [location, setLocation] = useState<ShopCoordinate | null>(null);
+  const [heroBanner, setHeroBanner] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -88,6 +91,16 @@ export default function ShopOnboardingForm() {
     try {
       if (!userId) throw new Error("Please sign in before creating your shop.");
 
+      let heroBannerUrl: string | null = null;
+      if (heroBanner) {
+        const path = `${userId}/${crypto.randomUUID()}-${heroBanner.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+        const { error: uploadError } = await supabase.storage
+          .from("product-images")
+          .upload(path, heroBanner, { contentType: heroBanner.type, upsert: false });
+        if (uploadError) throw uploadError;
+        heroBannerUrl = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+      }
+
       let createdSlug = "";
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const slug = attempt === 0 ? slugBase : `${slugBase}-${attempt + 1}`;
@@ -108,7 +121,7 @@ export default function ShopOnboardingForm() {
             p_building_name: String(formData.get("building_name") ?? "").trim(),
             p_floor_number: String(formData.get("floor_number") ?? "").trim(),
             p_stall_number: String(formData.get("stall_number") ?? "").trim(),
-            p_theme_config: { backgroundColor, accentColor },
+            p_theme_config: { backgroundColor, textColor, accentColor: textColor },
           },
         );
         if (!createError) {
@@ -120,6 +133,19 @@ export default function ShopOnboardingForm() {
 
       if (!createdSlug) {
         throw new Error("Could not reserve a unique shop URL. Please try again.");
+      }
+
+      const { error: detailsError } = await supabase
+        .from("shops")
+        .update({
+          hero_banner_url: heroBannerUrl,
+          whatsapp_number: String(formData.get("whatsapp_number") ?? "").trim(),
+          map_latitude: location?.latitude ?? null,
+          map_longitude: location?.longitude ?? null,
+        })
+        .eq("slug", createdSlug);
+      if (detailsError) {
+        throw new Error(`Your shop was created, but its storefront details could not be saved: ${detailsError.message}. You can finish setup from the dashboard.`);
       }
       router.push("/dashboard");
     } catch (submitError) {
@@ -189,13 +215,14 @@ export default function ShopOnboardingForm() {
                   </label>
                 ))}
               </div>
+              <ShopLocationPicker value={location} onChange={setLocation} />
             </section>
 
             <section className="space-y-5">
               <div>
                 <h2 className="text-lg font-semibold text-[#20251f]">Storefront theme</h2>
                 <p className="mt-1 text-sm text-[#68716a]">
-                  Choose the background and accent color for your shop.
+                  Choose the background and text color for your shop.
                 </p>
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
@@ -206,9 +233,9 @@ export default function ShopOnboardingForm() {
                     setColor: setBackgroundColor,
                   },
                   {
-                    label: "Accent color",
-                    color: accentColor,
-                    setColor: setAccentColor,
+                    label: "Text color",
+                    color: textColor,
+                    setColor: setTextColor,
                   },
                 ].map(({ label, color, setColor }) => (
                   <label
@@ -226,6 +253,38 @@ export default function ShopOnboardingForm() {
                   </label>
                 ))}
               </div>
+            </section>
+
+            <section className="space-y-5">
+              <h2 className="text-lg font-semibold text-[#20251f]">Storefront media &amp; contact</h2>
+              <label className="block text-sm font-medium text-[#343c36]">
+                Hero banner image
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    if (file && (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)) {
+                      setError("Choose an image no larger than 10 MB.");
+                      setHeroBanner(null);
+                      event.target.value = "";
+                      return;
+                    }
+                    setError("");
+                    setHeroBanner(file);
+                  }}
+                  className="mt-2 block w-full rounded-lg border border-[#deded6] px-4 py-3"
+                />
+              </label>
+              <label className="block text-sm font-medium text-[#343c36]">
+                WhatsApp number
+                <input
+                  type="tel"
+                  name="whatsapp_number"
+                  className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3"
+                  placeholder="0712 345 678 or +254 712 345 678"
+                />
+              </label>
             </section>
 
             {error && (

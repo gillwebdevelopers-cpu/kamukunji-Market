@@ -38,11 +38,13 @@ function MapCanvas({
   selectedShopId,
   onSelect,
   userLocation,
+  directionsTo,
 }: {
   shops: Shop[];
   selectedShopId: string | null;
   onSelect: (id: string) => void;
   userLocation: [number, number] | null;
+  directionsTo: [number, number] | null;
 }) {
   const mapElement = useRef<HTMLDivElement>(null);
 
@@ -122,6 +124,25 @@ function MapCanvas({
           fillOpacity: 1,
         }).addTo(map).bindPopup("Your current location");
       }
+      if (userLocation && directionsTo) {
+        const route = L.polyline([userLocation, directionsTo], {
+          color: "#dc2626",
+          weight: 5,
+          opacity: 0.85,
+          dashArray: "8 8",
+        }).addTo(map);
+        map.fitBounds(route.getBounds(), { padding: [32, 32], maxZoom: 19 });
+      } else if (selectedShopId) {
+        const target = shops.find((shop) => shop.id === selectedShopId);
+        if (target) {
+          map.setView(
+            target.map_latitude !== null && target.map_longitude !== null
+              ? [target.map_latitude, target.map_longitude]
+              : center,
+            18,
+          );
+        }
+      }
       const updateBuildingLabels = () => {
         markers.forEach((marker, index) => {
           const shop = shops[index];
@@ -139,7 +160,7 @@ function MapCanvas({
       active = false;
       map?.remove();
     };
-  }, [onSelect, selectedShopId, shops, userLocation]);
+  }, [directionsTo, onSelect, selectedShopId, shops, userLocation]);
 
   return (
     <div
@@ -151,14 +172,21 @@ function MapCanvas({
   );
 }
 
-export default function MarketMap() {
+export default function MarketMap({
+  initialShopId = null,
+  initialDirections = false,
+}: {
+  initialShopId?: string | null;
+  initialDirections?: boolean;
+}) {
   const [shops, setShops] = useState<Shop[]>([]);
   const [street, setStreet] = useState("");
   const [building, setBuilding] = useState("");
   const [floor, setFloor] = useState("");
   const [category, setCategory] = useState("");
-  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [selectedShopId, setSelectedShopId] = useState<string | null>(initialShopId);
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+  const [directionsRequested] = useState(initialDirections);
   const [locationError, setLocationError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -207,6 +235,21 @@ export default function MarketMap() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!directionsRequested) return;
+    if (!navigator.geolocation) return;
+
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        setLocationError("");
+        setUserLocation([position.coords.latitude, position.coords.longitude]);
+      },
+      (geoError) => setLocationError(geoError.message),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [directionsRequested]);
+
   const buildingOptions = useMemo(
     () => [...new Set(shops.map((shop) => shop.building_name))].sort(),
     [shops],
@@ -226,6 +269,42 @@ export default function MarketMap() {
   );
   const selectShop = useCallback((id: string) => setSelectedShopId(id), []);
   const hasApproximateLocations = filteredShops.some((shop) => shop.map_latitude === null);
+  const selectedShop = shops.find((shop) => shop.id === selectedShopId) ?? null;
+  const directionsTo = useMemo<[number, number] | null>(
+    () => directionsRequested && selectedShop
+      ? [
+        selectedShop.map_latitude ?? center[0],
+        selectedShop.map_longitude ?? center[1],
+      ]
+      : null,
+    [directionsRequested, selectedShop],
+  );
+  const routeDistanceKm = userLocation && directionsTo
+    ? (() => {
+      const radians = (degrees: number) => degrees * Math.PI / 180;
+      const [lat1, lon1] = userLocation;
+      const [lat2, lon2] = directionsTo;
+      const dLat = radians(lat2 - lat1);
+      const dLon = radians(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2
+        + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    })()
+    : null;
+  const routeBearing = userLocation && directionsTo
+    ? (() => {
+      const radians = (degrees: number) => degrees * Math.PI / 180;
+      const [lat1, lon1] = userLocation.map(radians);
+      const [lat2, lon2] = directionsTo.map(radians);
+      const y = Math.sin(lon2 - lon1) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2)
+        - Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1);
+      const bearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      return ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][
+        Math.round(bearing / 45) % 8
+      ];
+    })()
+    : null;
 
   return (
     <main className="min-h-screen bg-[#f7f5ef] px-4 py-8 sm:px-7 sm:py-12">
@@ -297,9 +376,35 @@ export default function MarketMap() {
               { enableHighAccuracy: true, timeout: 10000 },
             );
           }} className="border border-[#0B192C] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C]">Get my location</button>
-          <a href={`https://www.google.com/maps/dir/?api=1&destination=${center[0]},${center[1]}`} target="_blank" rel="noreferrer" className="bg-[#0B192C] px-4 py-2.5 text-sm font-semibold text-white">Navigate to Kamukunji</a>
           {locationError && <p role="status" className="text-sm text-red-700">{locationError}</p>}
         </div>
+
+        {directionsRequested && selectedShop && (
+          <section className="mb-4 rounded-lg border border-[#e9e4d8] bg-white p-4" aria-live="polite">
+            <h2 className="font-semibold text-[#20251f]">
+              Directions to {selectedShop.building_name} · Stall {selectedShop.stall_number}
+            </h2>
+            {routeDistanceKm === null ? (
+              <p className="mt-1 text-sm text-[#68716a]">
+                Waiting for your current GPS position. If location is unavailable, use “Get my location” and allow browser access.
+              </p>
+            ) : (
+              <>
+                <p className="mt-1 text-sm font-semibold text-[#0B192C]">
+                  Direct distance: {routeDistanceKm < 1
+                    ? `${Math.round(routeDistanceKm * 1000)} m`
+                    : `${routeDistanceKm.toFixed(2)} km`}
+                </p>
+                <p className="mt-1 text-sm text-[#68716a]">
+                  Step 1 of 1: Head {routeBearing} toward the pinned stall. The line shows direct distance; follow market aisles.
+                </p>
+              </>
+            )}
+            {selectedShop.map_latitude === null && (
+              <p className="mt-1 text-xs text-amber-800">This stall has no exact pin yet; directions point to the market center.</p>
+            )}
+          </section>
+        )}
 
         {error && (
           <p role="alert" className="mb-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -324,6 +429,7 @@ export default function MarketMap() {
                 selectedShopId={selectedShopId}
                 onSelect={selectShop}
                 userLocation={userLocation}
+                directionsTo={directionsTo}
               />
             )}
           </section>
@@ -374,6 +480,12 @@ export default function MarketMap() {
                       className="ml-9 mt-1 inline-block text-xs font-semibold text-[#176b45] hover:underline"
                     >
                       Visit storefront
+                    </Link>
+                    <Link
+                      href={`/map?shopId=${encodeURIComponent(shop.id)}&directions=1`}
+                      className="ml-3 mt-1 inline-block text-xs font-semibold text-[#176b45] hover:underline"
+                    >
+                      Get directions
                     </Link>
                   </li>
                 ))}
