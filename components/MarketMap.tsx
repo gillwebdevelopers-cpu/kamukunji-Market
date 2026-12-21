@@ -8,13 +8,14 @@ import { supabase } from "@/lib/supabase";
 const center: [number, number] = [-1.2858, 36.8355];
 const streets = ["Landhies Rd", "Sakwa Rd", "Digo Rd", "Mfangano St"];
 const categories = [
+  "Utensils & Kitchenware",
   "Household Plastics",
   "Carpets & Beddings",
   "Footwear & Bags",
   "Electronics",
-  "Utensils",
-  "Stationery",
-  "Hardware",
+  "Hardware & Jua Kali",
+  "Cosmetics & Hair",
+  "Baby Items & Toys",
 ];
 
 type Shop = {
@@ -29,16 +30,19 @@ type Shop = {
   map_latitude: number | null;
   map_longitude: number | null;
   categories: string[];
+  storefront_image_url: string | null;
 };
 
 function MapCanvas({
   shops,
   selectedShopId,
   onSelect,
+  userLocation,
 }: {
   shops: Shop[];
   selectedShopId: string | null;
   onSelect: (id: string) => void;
+  userLocation: [number, number] | null;
 }) {
   const mapElement = useRef<HTMLDivElement>(null);
 
@@ -50,7 +54,7 @@ function MapCanvas({
       const L = await import("leaflet");
       if (!active || !mapElement.current) return;
 
-      map = L.map(mapElement.current, { scrollWheelZoom: false }).setView(center, 16);
+      map = L.map(mapElement.current, { scrollWheelZoom: true }).setView(userLocation ?? center, userLocation ? 15 : 16);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 20,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -63,6 +67,7 @@ function MapCanvas({
         iconAnchor: [12, 12],
       });
 
+      const markers: import("leaflet").Marker[] = [];
       shops.forEach((shop) => {
         const hasCoordinates =
           typeof shop.map_latitude === "number" && typeof shop.map_longitude === "number";
@@ -73,6 +78,7 @@ function MapCanvas({
           coordinates,
           { icon, title: shop.name },
         ).addTo(map!);
+        markers.push(marker);
 
         const popup = document.createElement("div");
         const title = document.createElement("strong");
@@ -89,10 +95,43 @@ function MapCanvas({
         link.href = `/shop/${encodeURIComponent(shop.slug)}`;
         link.textContent = "Visit storefront";
         popup.append(title, location, status, precision, link);
+        if (shop.storefront_image_url) {
+          const image = document.createElement("img");
+          image.src = shop.storefront_image_url;
+          image.alt = `${shop.name} storefront`;
+          image.width = 180;
+          image.height = 100;
+          image.style.cssText = "display:block;width:180px;height:100px;object-fit:cover;margin:8px 0";
+          popup.prepend(image);
+        }
         marker.bindPopup(popup);
+        marker.bindTooltip(`${shop.building_name} · ${shop.name}`, {
+          permanent: false,
+          direction: "top",
+          offset: [0, -10],
+        });
         marker.on("click", () => onSelect(shop.id));
         if (shop.id === selectedShopId) marker.openPopup();
       });
+      if (userLocation) {
+        L.circleMarker(userLocation, {
+          radius: 8,
+          color: "#fff",
+          weight: 3,
+          fillColor: "#2563eb",
+          fillOpacity: 1,
+        }).addTo(map).bindPopup("Your current location");
+      }
+      const updateBuildingLabels = () => {
+        markers.forEach((marker, index) => {
+          const shop = shops[index];
+          if (map!.getZoom() >= 17) marker.openTooltip();
+          else marker.closeTooltip();
+          if (!shop) return;
+        });
+      };
+      map.on("zoomend", updateBuildingLabels);
+      updateBuildingLabels();
     }
 
     void renderMap();
@@ -100,7 +139,7 @@ function MapCanvas({
       active = false;
       map?.remove();
     };
-  }, [onSelect, selectedShopId, shops]);
+  }, [onSelect, selectedShopId, shops, userLocation]);
 
   return (
     <div
@@ -119,6 +158,8 @@ export default function MarketMap() {
   const [floor, setFloor] = useState("");
   const [category, setCategory] = useState("");
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+  const [locationError, setLocationError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -130,7 +171,7 @@ export default function MarketMap() {
           supabase
             .from("shops")
             .select(
-              "id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,map_latitude,map_longitude",
+              "id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,map_latitude,map_longitude,storefront_image_url",
             )
             .order("name"),
           supabase.from("products").select("shop_id,category").eq("verification_status", "approved"),
@@ -243,6 +284,23 @@ export default function MarketMap() {
           </select>
         </section>
 
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => {
+            setLocationError("");
+            if (!navigator.geolocation) {
+              setLocationError("Location access is not available in this browser.");
+              return;
+            }
+            navigator.geolocation.getCurrentPosition(
+              (position) => setUserLocation([position.coords.latitude, position.coords.longitude]),
+              (geoError) => setLocationError(geoError.message),
+              { enableHighAccuracy: true, timeout: 10000 },
+            );
+          }} className="border border-[#0B192C] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C]">Get my location</button>
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${center[0]},${center[1]}`} target="_blank" rel="noreferrer" className="bg-[#0B192C] px-4 py-2.5 text-sm font-semibold text-white">Navigate to Kamukunji</a>
+          {locationError && <p role="status" className="text-sm text-red-700">{locationError}</p>}
+        </div>
+
         {error && (
           <p role="alert" className="mb-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
@@ -255,7 +313,7 @@ export default function MarketMap() {
         )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.7fr)]">
-          <section className="overflow-hidden rounded-lg border border-[#e9e4d8] bg-white p-2 shadow-sm">
+          <section className="relative z-10 isolate overflow-hidden rounded-lg border border-[#e9e4d8] bg-white p-2 shadow-sm">
             {loading ? (
               <div className="flex h-[min(65vh,620px)] min-h-[360px] items-center justify-center text-sm text-[#68716a]">
                 Loading OpenStreetMap…
@@ -265,6 +323,7 @@ export default function MarketMap() {
                 shops={filteredShops}
                 selectedShopId={selectedShopId}
                 onSelect={selectShop}
+                userLocation={userLocation}
               />
             )}
           </section>

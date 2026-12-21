@@ -5,6 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import BuyNowButton from "@/components/BuyNowButton";
+import FollowShopButton from "@/components/FollowShopButton";
+import EngagementButtons from "@/components/EngagementButtons";
+import { getMarketVisitorKey, recordMarketInterest } from "@/lib/interest";
+import { useMarketInterest } from "@/lib/useMarketInterest";
 
 type Shop = {
   id: string;
@@ -14,6 +18,11 @@ type Shop = {
   building_name: string;
   floor_number: string;
   stall_number: string;
+  owner_id: string;
+  storefront_image_url: string | null;
+  whatsapp_number: string;
+  map_latitude: number | null;
+  map_longitude: number | null;
 };
 
 type Product = {
@@ -31,17 +40,47 @@ type Product = {
   is_fyp_post: boolean;
 };
 
-function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
+type EngagementSummary = {
+  product_id: string;
+  view_count: number;
+  like_count: number;
+  comment_count: number;
+  follow_count: number;
+};
+
+function VideoSlide({
+  product,
+  shop,
+  counts,
+}: {
+  product: Product;
+  shop: Shop;
+  counts?: EngagementSummary;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    let tracked = false;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
           void video.play().catch(() => undefined);
+          if (!tracked) {
+            tracked = true;
+            recordMarketInterest("viewedCategories", product.category);
+            const visitorKey = getMarketVisitorKey();
+            if (visitorKey) {
+              void supabase.rpc("track_product_video_view", {
+                p_product_id: product.id,
+                p_visitor_key: visitorKey,
+              }).then(({ error }) => {
+                if (error) console.error("Could not record FYP view:", error.message);
+              });
+            }
+          }
         } else {
           video.pause();
         }
@@ -50,7 +89,12 @@ function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
     );
     observer.observe(video);
     return () => observer.disconnect();
-  }, []);
+  }, [product.category, product.id]);
+
+  const phone = shop.whatsapp_number.replace(/\D/g, "");
+  const coordinates = shop.map_latitude !== null && shop.map_longitude !== null
+    ? `${shop.map_latitude},${shop.map_longitude}`
+    : "-1.2858,36.8355";
 
   return (
     <article className="relative flex h-full snap-start snap-always items-end justify-center overflow-hidden bg-black">
@@ -58,7 +102,7 @@ function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
         ref={videoRef}
         src={product.verification_video_url}
         poster={product.images?.[0]}
-        className="absolute inset-0 h-full w-full object-cover"
+        className="absolute inset-0 h-[calc(100dvh-4rem)] w-full bg-black object-cover"
         autoPlay
         muted={muted}
         loop
@@ -67,31 +111,36 @@ function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
         aria-label={`${product.title} at ${shop.name}`}
         onClick={() => setMuted((current) => !current)}
       />
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 text-white">
-        <Link
-          href={`/shop/${shop.slug}`}
-          className="inline-block text-sm font-bold hover:underline"
-        >
-          {shop.name}
-        </Link>
-        <p className="mt-1 flex items-center gap-1.5 text-xs text-white/85">
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pb-4 text-white sm:p-5 sm:pb-6">
+        <div className="flex items-center gap-2">
+          {shop.storefront_image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shop.storefront_image_url} alt="" className="h-8 w-8 rounded-full border border-white/60 object-cover" />
+          ) : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-[#0B192C]">{shop.name.slice(0, 1)}</span>}
+          <Link href={`/shop/${shop.slug}`} className="truncate text-sm font-bold hover:underline">{shop.name}</Link>
+        </div>
+        <p className="mt-1 flex items-center gap-1.5 text-[11px] text-white/85">
           <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
             {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
           </span>
         </p>
-        <p className="mt-1 text-xs font-semibold text-amber-300">
-          Retail KES {Number(product.retail_price).toLocaleString()} · Wholesale KES{" "}
-          {Number(product.wholesale_price).toLocaleString()}
+        <p className="mt-1 text-sm font-bold text-amber-300">
+          KES {Number(product.retail_price).toLocaleString()}
+          <span className="ml-2 text-[10px] font-medium text-white/70">{(counts?.view_count ?? 0).toLocaleString()} views</span>
         </p>
-        <div className="pointer-events-auto mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          <div className="min-w-[5rem]"><BuyNowButton productId={product.id} compact /></div>
           <Link
             href={`/shop/${shop.slug}`}
-            className="rounded-md border border-white/60 px-3 py-2 text-center text-xs font-semibold text-white backdrop-blur transition hover:bg-white/10"
+            className="flex shrink-0 items-center border border-white/60 px-3 py-2 text-center text-[11px] font-semibold text-white backdrop-blur transition hover:bg-white/10"
           >
             Visit Stall
           </Link>
-          <BuyNowButton productId={product.id} compact />
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer" className="flex shrink-0 items-center border border-white/60 px-3 py-2 text-[11px] font-semibold text-white">Get Location</a>
+          {phone && <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className="flex shrink-0 items-center border border-white/60 px-3 py-2 text-[11px] font-semibold text-white">WhatsApp</a>}
+          <div className="shrink-0"><FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact /></div>
+          <EngagementButtons productId={product.id} productTitle={product.title} category={product.category} compact />
         </div>
       </div>
     </article>
@@ -101,6 +150,8 @@ function VideoSlide({ product, shop }: { product: Product; shop: Shop }) {
 export default function FypFeed({ videoId = "" }: { videoId?: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
+  const [engagement, setEngagement] = useState<Record<string, EngagementSummary>>({});
+  const interest = useMarketInterest();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -129,12 +180,18 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
       }
       const { data: shopData, error: shopError } = await supabase
         .from("shops")
-        .select("id,name,slug,street,building_name,floor_number,stall_number")
+        .select("id,owner_id,name,slug,street,building_name,floor_number,stall_number,storefront_image_url,whatsapp_number,map_latitude,map_longitude")
         .in("id", shopIds);
       if (shopError) throw shopError;
+      const { data: engagementData, error: engagementError } = await supabase
+        .from("product_engagement_summaries")
+        .select("product_id,view_count,like_count,comment_count,follow_count")
+        .in("product_id", (productData ?? []).map((product) => product.id));
+      if (engagementError) throw engagementError;
       if (!active) return;
       setProducts((productData ?? []) as Product[]);
       setShops((shopData ?? []) as Shop[]);
+      setEngagement(Object.fromEntries(((engagementData ?? []) as EngagementSummary[]).map((row) => [row.product_id, row])));
       setLoading(false);
     }
 
@@ -153,7 +210,25 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
   const shopById = new Map(shops.map((shop) => [shop.id, shop]));
   const feedProducts = products.filter(
     (product) => shopById.has(product.shop_id) && product.verification_status === "approved",
-  );
+  ).sort((left, right) => {
+    const rank = (product: Product) => {
+      const summary = engagement[product.id];
+      const shop = shopById.get(product.shop_id);
+      const searchableText = `${product.title} ${product.category} ${shop?.name ?? ""} ${shop?.slug ?? ""}`.toLocaleLowerCase();
+      const interestScore = (interest.viewedCategories.includes(product.category) ? 5 : 0)
+        + (interest.likedCategories.includes(product.category) ? 10 : 0)
+        + (interest.purchasedCategories.includes(product.category) ? 12 : 0)
+        + (interest.commentedCategories.includes(product.category) ? 7 : 0)
+        + [...interest.searches, ...interest.followedShops, ...interest.clickedShops].reduce((score, term) =>
+          score + (searchableText.includes(term.toLocaleLowerCase()) ? 2 : 0), 0);
+      return interestScore
+        + (summary?.view_count ?? 0) * 0.1
+        + (summary?.like_count ?? 0) * 3
+        + (summary?.comment_count ?? 0) * 2
+        + (summary?.follow_count ?? 0) * 4;
+    };
+    return rank(right) - rank(left);
+  });
   const requestedProduct = feedProducts.find((product) => product.id === videoId);
   const orderedFeedProducts = requestedProduct
     ? [requestedProduct, ...feedProducts.filter((product) => product.id !== videoId)]
@@ -200,7 +275,7 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
             id={`fyp-${product.id}`}
             className="h-full snap-start snap-always"
           >
-            <VideoSlide product={product} shop={shop} />
+            <VideoSlide product={product} shop={shop} counts={engagement[product.id]} />
           </div>
         ) : null;
       })}

@@ -6,13 +6,14 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 const categories = [
+  "Utensils & Kitchenware",
   "Household Plastics",
   "Carpets & Beddings",
   "Footwear & Bags",
   "Electronics",
-  "Utensils",
-  "Stationery",
-  "Hardware",
+  "Hardware & Jua Kali",
+  "Cosmetics & Hair",
+  "Baby Items & Toys",
 ];
 
 type ShopOption = { id: string; name: string };
@@ -33,9 +34,9 @@ export default function ProductUploadForm() {
     let active = true;
 
     async function checkSeller() {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const { data: authData, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
-      if (!authData.user) {
+      if (!authData.session?.user) {
         router.replace("/login");
         return;
       }
@@ -43,7 +44,7 @@ export default function ProductUploadForm() {
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("role")
-        .eq("id", authData.user.id)
+        .eq("id", authData.session.user.id)
         .maybeSingle();
       if (profileError) throw profileError;
       if (profile?.role !== "buyer_seller") {
@@ -54,7 +55,7 @@ export default function ProductUploadForm() {
       const { data: shopData, error: shopError } = await supabase
         .from("shops")
         .select("id,name")
-        .eq("owner_id", authData.user.id)
+        .eq("owner_id", authData.session.user.id)
         .limit(1)
         .maybeSingle();
       if (shopError) throw shopError;
@@ -64,7 +65,7 @@ export default function ProductUploadForm() {
         router.replace("/onboarding/shop");
         return;
       }
-      setUserId(authData.user.id);
+      setUserId(authData.session.user.id);
       setShop(shopData as ShopOption);
       setLoading(false);
     }

@@ -2,20 +2,40 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BadgeCheck, MapPin, Play, Store, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useMarketplaceUI } from "@/components/MarketplaceUIProvider";
+import AddToCartButton from "@/components/AddToCartButton";
+import FollowShopButton from "@/components/FollowShopButton";
+import { getAdClickVisitorKey, recordMarketInterest } from "@/lib/interest";
+import { useMarketInterest } from "@/lib/useMarketInterest";
 
 const streets = ["Landhies Rd", "Sakwa Rd", "Digo Rd", "Mfangano St"];
 const categories = [
+  "Utensils & Kitchenware",
   "Household Plastics",
   "Carpets & Beddings",
   "Footwear & Bags",
   "Electronics",
-  "Utensils",
-  "Stationery",
-  "Hardware",
+  "Hardware & Jua Kali",
+  "Cosmetics & Hair",
+  "Baby Items & Toys",
 ];
+const buildings = [
+  "Kamukunji Business Centre",
+  "Kamukunji Gateway Mall",
+  "Star Shopping Mall",
+  "Jubilee Complex",
+  "Ngecha Market Building",
+  "Chui Arcade",
+  "Mukore Shopping Complex",
+  "Hirson Plaza",
+];
+
+function getBuildingName(shop: Pick<Shop, "building_name">) {
+  return shop.building_name.trim() || "Kamukunji Stall Block (Street)";
+}
 
 type Shop = {
   id: string;
@@ -29,6 +49,9 @@ type Shop = {
   is_physically_open: boolean;
   is_verified: boolean;
   is_sponsored: boolean;
+  storefront_image_url: string | null;
+  slogan: string;
+  whatsapp_number: string;
 };
 
 function deduplicateSponsoredShops(shops: Shop[]) {
@@ -56,6 +79,25 @@ type Product = {
   in_stock: boolean;
   verification_video_url: string | null;
   is_fyp_post: boolean;
+};
+
+type StoreAd = {
+  id: string;
+  shop_id: string;
+  headline: string;
+  category: string;
+  max_cpc_kes: number;
+  daily_budget_kes: number;
+  daily_spend_kes: number;
+  spend_day: string;
+  search_keywords: string[];
+};
+type ProductEngagement = {
+  product_id: string;
+  view_count: number;
+  like_count: number;
+  comment_count: number;
+  follow_count: number;
 };
 
 type RatingSummary = {
@@ -89,8 +131,15 @@ function ProductCard({
   rating?: RatingSummary;
 }) {
   return (
-    <article className="overflow-hidden rounded-lg border border-[#e9e4d8] bg-white shadow-sm">
-      <Link href={`/product/${product.id}`} className="block">
+    <article className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+      <Link
+        href={`/product/${product.id}`}
+        className="block"
+        onClick={() => {
+          recordMarketInterest("viewedCategories", product.category);
+          recordMarketInterest("clickedShops", shop.slug);
+        }}
+      >
         {product.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -104,7 +153,7 @@ function ProductCard({
           </div>
         )}
       </Link>
-      <div className="p-6">
+      <div className="p-5">
         <div className="flex flex-wrap items-center gap-2">
           {ownShop && (
             <span className="rounded-full bg-[#f1f0eb] px-2.5 py-1 text-[11px] font-semibold text-[#566057]">
@@ -134,15 +183,19 @@ function ProductCard({
         </p>
         <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
           <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-          {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
+          {getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}
         </p>
         <Link
           href={`/shop/${shop.slug}`}
+          onClick={() => recordMarketInterest("clickedShops", shop.slug)}
           className="mt-4 flex items-center gap-1 text-sm font-semibold text-[#176b45] hover:underline"
         >
           <Store aria-hidden="true" className="h-4 w-4" />
           {shop.name}
         </Link>
+        <div className="mt-4">
+          <AddToCartButton productId={product.id} compact />
+        </div>
         <Link
           href={`/product/${product.id}`}
           className="mt-3 inline-flex text-sm font-semibold text-amber-700 hover:underline"
@@ -154,59 +207,63 @@ function ProductCard({
   );
 }
 
-function ShopCard({
+function ShopDirectoryCard({
   shop,
-  sponsored = false,
+  products,
   rating,
 }: {
   shop: Shop;
-  sponsored?: boolean;
+  products: Product[];
   rating?: RatingSummary;
 }) {
+  const categoriesForShop = [...new Set(products.map((product) => product.category))].slice(0, 5);
+  const phone = shop.whatsapp_number.replace(/\D/g, "");
   return (
-    <Link
-      href={`/shop/${shop.slug}`}
-      className={`block rounded-lg border p-5 transition hover:-translate-y-0.5 hover:shadow-md ${
-        sponsored
-          ? "border-[#f0c798] bg-[#fff8ed]"
-          : "border-[#e9e4d8] bg-white"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold text-[#20251f]">{shop.name}</h3>
-          <p className="mt-1 text-sm text-[#68716a]">
-            {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
-          </p>
+    <article className="overflow-hidden border border-slate-200 bg-white shadow-sm">
+      {shop.storefront_image_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={shop.storefront_image_url} alt={`${shop.name} storefront`} className="h-48 w-full object-cover" />
+      ) : (
+        <div className="flex h-48 items-center justify-center bg-[#0B192C] text-sm font-semibold text-amber-300">
+          Kamukunji Market storefront
         </div>
-        {sponsored ? (
-          <span className="rounded-full bg-[#f3dfc5] px-2.5 py-1 text-[11px] font-bold text-[#804514]">
-            Sponsored
-          </span>
-        ) : shop.is_verified ? (
-          <BadgeCheck aria-label="Verified stall" className="h-5 w-5 shrink-0 text-[#176b45]" />
-        ) : null}
+      )}
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <Link href={`/shop/${shop.slug}`} onClick={() => recordMarketInterest("clickedShops", shop.slug)} className="text-lg font-bold text-[#0B192C] hover:underline">
+              {shop.name}
+            </Link>
+            <p className="mt-1 text-sm text-slate-600">{shop.slogan || "Quality goods from Kamukunji Market."}</p>
+          </div>
+          {shop.is_verified && <BadgeCheck aria-label="Verified shop" className="h-5 w-5 shrink-0 text-emerald-700" />}
+        </div>
+        <p className="mt-3 flex items-center gap-1 text-sm font-semibold text-slate-700">
+          <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
+          {rating ? `${rating.average.toFixed(1)} (${rating.count})` : "No ratings yet"}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {categoriesForShop.length ? categoriesForShop.map((category) => (
+            <Link key={category} href={`/?q=${encodeURIComponent(category)}`} className="border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100">
+              {category}
+            </Link>
+          )) : <span className="text-xs text-slate-500">Products coming soon</span>}
+        </div>
+        <p className="mt-4 flex items-center gap-1.5 text-xs text-slate-600">
+          <MapPin aria-hidden="true" className="h-4 w-4 text-amber-700" />
+          {getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}
+        </p>
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
+          <Link href={`/shop/${shop.slug}`} className="text-sm font-semibold text-[#0B192C] hover:underline">Visit stall</Link>
+          {phone && (
+            <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className="border border-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
+              WhatsApp
+            </a>
+          )}
+        </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-        <span className="inline-flex items-center gap-1 text-[#68716a]">
-          <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-          {shop.street}
-        </span>
-        <span
-          className={`rounded-full px-2.5 py-1 font-semibold ${
-            shop.is_physically_open
-              ? "bg-green-50 text-green-800"
-              : "bg-[#f1f0eb] text-[#68716a]"
-          }`}
-        >
-          {shop.is_physically_open ? "Open now" : "Closed"}
-        </span>
-      </div>
-      <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-        <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
-        {rating ? `${rating.average.toFixed(1)} (${rating.count})` : "No ratings yet"}
-      </p>
-    </Link>
+    </article>
   );
 }
 
@@ -215,9 +272,14 @@ export default function MarketplaceExplorer({
 }: {
   mode?: "home" | "directory";
 }) {
+  const router = useRouter();
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [productEngagement, setProductEngagement] = useState<Record<string, ProductEngagement>>({});
+  const [storeAds, setStoreAds] = useState<StoreAd[]>([]);
+  const [heroImageUrl, setHeroImageUrl] = useState("");
   const [userId, setUserId] = useState("");
+  const interest = useMarketInterest();
   const [shopRatings, setShopRatings] = useState<Record<string, RatingSummary>>({});
   const [productRatings, setProductRatings] = useState<Record<string, RatingSummary>>({});
   const { searchQuery: search, setSearchQuery, filtersOpen } = useMarketplaceUI();
@@ -245,11 +307,14 @@ export default function MarketplaceExplorer({
         { data: authData, error: authError },
         { data: shopRatingData, error: shopRatingError },
         { data: productRatingData, error: productRatingError },
+        { data: adData, error: adError },
+        { data: settingsData, error: settingsError },
+        { data: engagementData, error: engagementError },
       ] = await Promise.all([
         supabase
           .from("shops")
           .select(
-            "id,owner_id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,is_verified,is_sponsored",
+            "id,owner_id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,is_verified,is_sponsored,storefront_image_url,slogan,whatsapp_number",
           )
           .order("name"),
         supabase
@@ -259,23 +324,38 @@ export default function MarketplaceExplorer({
           )
           .eq("verification_status", "approved")
           .order("created_at", { ascending: false }),
-        supabase.auth.getUser(),
+        supabase.auth.getSession(),
         supabase
           .from("shop_rating_summaries")
           .select("target_id,average_rating,review_count"),
         supabase
           .from("product_rating_summaries")
           .select("target_id,average_rating,review_count"),
+        supabase
+          .from("store_ads")
+          .select("id,shop_id,headline,category,max_cpc_kes,daily_budget_kes,daily_spend_kes,spend_day,search_keywords")
+          .eq("is_active", true),
+        supabase.from("homepage_settings").select("home_hero_image_url").maybeSingle(),
+        supabase.from("product_engagement_summaries")
+          .select("product_id,view_count,like_count,comment_count,follow_count"),
       ]);
       if (shopError) throw shopError;
       if (productError) throw productError;
       if (authError) throw authError;
       if (shopRatingError) throw shopRatingError;
       if (productRatingError) throw productRatingError;
+      if (adError) throw adError;
+      if (settingsError) throw settingsError;
+      if (engagementError) throw engagementError;
       if (!active) return;
       setShops([...new Map(((shopData ?? []) as Shop[]).map((shop) => [shop.id, shop])).values()]);
       setProducts((productData ?? []) as Product[]);
-      setUserId(authData.user?.id ?? "");
+      setProductEngagement(Object.fromEntries(
+        ((engagementData ?? []) as ProductEngagement[]).map((summary) => [summary.product_id, summary]),
+      ));
+      setStoreAds((adData ?? []) as StoreAd[]);
+      setHeroImageUrl(settingsData?.home_hero_image_url ?? "");
+      setUserId(authData.session?.user?.id ?? "");
       setShopRatings(
         Object.fromEntries(
           ((shopRatingData ?? []) as RatingSummaryRow[]).map((row) => [
@@ -321,7 +401,7 @@ export default function MarketplaceExplorer({
 
     const visibleShops = shops.filter((shop) => {
       if (filters.street && shop.street !== filters.street) return false;
-      if (filters.building && shop.building_name !== filters.building) return false;
+      if (filters.building && getBuildingName(shop) !== filters.building) return false;
       if (filters.floor && shop.floor_number !== filters.floor) return false;
       const shopProducts = productsByShop.get(shop.id) ?? [];
       const matchingProducts = shopProducts.filter((product) =>
@@ -347,6 +427,24 @@ export default function MarketplaceExplorer({
       return shop.name.toLocaleLowerCase().includes(term)
         || product.title.toLocaleLowerCase().includes(term);
     });
+    const interestTerms = [...interest.searches, ...interest.followedShops, ...interest.clickedShops].map((item) => item.toLocaleLowerCase());
+    visibleProducts.sort((left, right) => {
+      const score = (product: Product) => {
+        const shop = shopById.get(product.shop_id);
+        const title = `${product.title} ${product.category} ${shop?.name ?? ""} ${shop?.slug ?? ""}`.toLocaleLowerCase();
+        return (interest.viewedCategories.includes(product.category) ? 5 : 0)
+          + (interest.likedCategories.includes(product.category) ? 10 : 0)
+          + (interest.purchasedCategories.includes(product.category) ? 12 : 0)
+          + (interest.commentedCategories.includes(product.category) ? 7 : 0)
+          + interestTerms.reduce((total, term) => total + (term && title.includes(term) ? 2 : 0), 0)
+          + (productEngagement[product.id]?.view_count ?? 0) * 0.1
+          + (productEngagement[product.id]?.like_count ?? 0) * 3
+          + (productEngagement[product.id]?.comment_count ?? 0) * 2
+          + (productEngagement[product.id]?.follow_count ?? 0) * 4
+          + (product.is_fyp_post && product.verification_video_url ? 1 : 0);
+      };
+      return score(right) - score(left);
+    });
 
     return {
       shopById,
@@ -360,10 +458,10 @@ export default function MarketplaceExplorer({
         (shop) => !shop.is_sponsored && !(shop.is_verified && shop.is_physically_open),
       ),
     };
-  }, [filters, products, search, shops]);
+  }, [filters, interest, productEngagement, products, search, shops]);
 
   const buildingOptions = useMemo(
-    () => [...new Set(shops.map((shop) => shop.building_name).filter(Boolean))].sort(),
+    () => [...new Set([...buildings, ...shops.map(getBuildingName)])].sort(),
     [shops],
   );
   const floorOptions = useMemo(
@@ -374,6 +472,52 @@ export default function MarketplaceExplorer({
 
   function updateFilter(key: keyof Filters, value: string | boolean) {
     setFilters((current) => ({ ...current, [key]: value }));
+    if (key === "category" && typeof value === "string" && value) {
+      recordMarketInterest("viewedCategories", value);
+    }
+  }
+
+  const sponsoredAds = storeAds
+    .filter((ad) => {
+      const shop = shops.find((item) => item.id === ad.shop_id);
+      const dailySpend = ad.spend_day === new Date().toISOString().slice(0, 10)
+        ? Number(ad.daily_spend_kes)
+        : 0;
+      const matchesQuery = Boolean(search.trim())
+        && [ad.headline, ad.category, ...(ad.search_keywords ?? [])]
+          .some((value) => value.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+      const interestedCategories = [
+        ...interest.viewedCategories,
+        ...interest.likedCategories,
+        ...interest.purchasedCategories,
+        ...interest.commentedCategories,
+      ];
+      const matchesInterest = interestedCategories.includes(ad.category)
+        || interest.clickedShops.includes(shop?.slug ?? "")
+        || interest.followedShops.includes(shop?.slug ?? "")
+        || interestedCategories.some((category) =>
+          (ad.search_keywords ?? []).some((keyword) => keyword.toLocaleLowerCase() === category.toLocaleLowerCase()),
+        );
+      const noTargetingSignal = !search.trim() && interestedCategories.length === 0;
+      return Boolean(shop)
+        && dailySpend + Number(ad.max_cpc_kes) <= Number(ad.daily_budget_kes)
+        && Number(ad.max_cpc_kes) <= Number(ad.daily_budget_kes)
+        && (matchesQuery || matchesInterest || noTargetingSignal);
+    })
+    .sort((left, right) => Number(right.max_cpc_kes) - Number(left.max_cpc_kes))
+    .slice(0, 2);
+
+  async function visitSponsoredAd(ad: StoreAd, slug: string) {
+    const { error: clickError } = await supabase.rpc("track_store_ad_click", {
+      p_ad_id: ad.id,
+      p_visitor_key: getAdClickVisitorKey(),
+    });
+    if (clickError) {
+      setError(clickError.message);
+      return;
+    }
+    recordMarketInterest("clickedShops", slug);
+    router.push(`/shop/${slug}`);
   }
 
   return (
@@ -390,6 +534,18 @@ export default function MarketplaceExplorer({
             Search products and traders, then narrow your visit by street, building, or floor.
           </p>
         </header>
+
+        {!directory && heroImageUrl && (
+          <section className="relative mb-8 min-h-56 overflow-hidden bg-[#0B192C] sm:min-h-72">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={heroImageUrl} alt="Kamukunji Market" className="absolute inset-0 h-full w-full object-cover opacity-65" />
+            <div className="relative flex min-h-56 max-w-2xl flex-col justify-end bg-gradient-to-r from-[#0B192C]/90 to-transparent p-6 text-white sm:min-h-72 sm:p-9">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Kamukunji wholesale market</p>
+              <h2 className="mt-2 text-2xl font-black sm:text-4xl">Discover the stalls behind the best deals.</h2>
+              <Link href="/shops" className="mt-4 inline-flex w-fit bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#0B192C]">Explore storefronts</Link>
+            </div>
+          </section>
+        )}
 
         {filtersOpen && (
           <section
@@ -465,7 +621,7 @@ export default function MarketplaceExplorer({
           <p className="mt-8 text-sm text-[#68716a]">Finding Kamukunji stalls…</p>
         ) : (
           <>
-            {filtered.sponsored.length > 0 && (
+            {directory && filtered.sponsored.length > 0 && (
               <section className="mt-9">
                 <div className="mb-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a6652e]">
@@ -475,10 +631,10 @@ export default function MarketplaceExplorer({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {filtered.sponsored.map((shop) => (
-                    <ShopCard
+                    <ShopDirectoryCard
                       key={shop.id}
                       shop={shop}
-                      sponsored
+                      products={filtered.visibleProducts.filter((product) => product.shop_id === shop.id)}
                       rating={shopRatings[shop.id]}
                     />
                   ))}
@@ -486,7 +642,7 @@ export default function MarketplaceExplorer({
               </section>
             )}
 
-            {filtered.verifiedOpen.length > 0 && (
+            {directory && filtered.verifiedOpen.length > 0 && (
               <section className="mt-9">
                 <div className="mb-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#176b45]">
@@ -498,18 +654,21 @@ export default function MarketplaceExplorer({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {filtered.verifiedOpen.map((shop) => (
-                    <ShopCard key={shop.id} shop={shop} rating={shopRatings[shop.id]} />
+                    <ShopDirectoryCard
+                      key={shop.id}
+                      shop={shop}
+                      products={filtered.visibleProducts.filter((product) => product.shop_id === shop.id)}
+                      rating={shopRatings[shop.id]}
+                    />
                   ))}
                 </div>
               </section>
             )}
 
-            {(directory || filtered.otherShops.length > 0) && (
+            {directory && filtered.otherShops.length > 0 && (
               <section className="mt-9">
                 <div className="mb-4">
-                  <h2 className="text-2xl font-semibold text-[#20251f]">
-                    {directory ? "All storefronts" : "More Kamukunji stalls"}
-                  </h2>
+                  <h2 className="text-2xl font-semibold text-[#20251f]">All storefronts</h2>
                   {directory && (
                     <p className="mt-1 text-sm text-[#68716a]">
                       Visit each trader’s customizable mini-website.
@@ -519,13 +678,14 @@ export default function MarketplaceExplorer({
                 {filtered.otherShops.length > 0 ? (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {filtered.otherShops.map((shop) => (
-                      <ShopCard key={shop.id} shop={shop} rating={shopRatings[shop.id]} />
+                      <ShopDirectoryCard
+                        key={shop.id}
+                        shop={shop}
+                        products={filtered.visibleProducts.filter((product) => product.shop_id === shop.id)}
+                        rating={shopRatings[shop.id]}
+                      />
                     ))}
                   </div>
-                ) : !directory ? (
-                  <p className="rounded-lg border border-dashed border-[#d6d3c9] p-5 text-sm text-[#68716a]">
-                    No other stalls match these filters.
-                  </p>
                 ) : null}
               </section>
             )}
@@ -576,7 +736,7 @@ export default function MarketplaceExplorer({
                   </p>
                   <h2 className="mt-1 text-2xl font-semibold text-[#20251f]">FYP Live Videos</h2>
                 </div>
-                <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4">
+                <div className="grid grid-cols-2 gap-2 pb-4">
                   {filtered.visibleProducts
                     .filter((product) => product.is_fyp_post && product.verification_video_url)
                     .map((product) => {
@@ -585,7 +745,7 @@ export default function MarketplaceExplorer({
                         <Link
                           key={product.id}
                           href={`/fyp?videoId=${encodeURIComponent(product.id)}`}
-                          className="group relative aspect-[9/16] w-40 shrink-0 snap-start overflow-hidden rounded-lg bg-[#0B192C] shadow-md sm:w-48"
+                          className="group relative aspect-[9/16] overflow-hidden rounded-md bg-[#0B192C] shadow-md"
                         >
                           <video
                             src={product.verification_video_url ?? undefined}
@@ -613,6 +773,55 @@ export default function MarketplaceExplorer({
                 </div>
               </section>
             )}
+
+            {!directory
+              && filtered.visibleProducts.length > 0
+              && sponsoredAds.length > 0 && (
+                <section className="mt-10">
+                  <div className="mb-4 flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Paid placement</p>
+                      <h2 className="mt-1 text-2xl font-bold text-[#0B192C]">Sponsored storefronts</h2>
+                    </div>
+                    <span className="text-xs text-slate-500">Up to two matched stalls</span>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {sponsoredAds.map((ad) => {
+                      const shop = shops.find((item) => item.id === ad.shop_id);
+                      if (!shop) return null;
+                      return (
+                        <article key={ad.id} className="overflow-hidden border border-amber-300 bg-white shadow-sm">
+                          <button
+                            type="button"
+                            onClick={() => void visitSponsoredAd(ad, shop.slug)}
+                            className="relative block w-full bg-[#0B192C] text-left"
+                          >
+                            {shop.storefront_image_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={shop.storefront_image_url} alt={`${shop.name} storefront preview`} className="h-48 w-full object-cover" />
+                            ) : (
+                              <div className="flex h-48 items-center justify-center text-sm font-semibold text-amber-300">Storefront preview</div>
+                            )}
+                            <span className="absolute left-3 top-3 bg-[#F59E0B] px-2 py-1 text-[10px] font-black uppercase tracking-wide text-[#0B192C]">Sponsored</span>
+                          </button>
+                          <div className="p-4">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">{shop.name}</p>
+                            <h3 className="mt-1 text-lg font-bold text-[#0B192C]">{ad.headline}</h3>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {[ad.category, ...(ad.search_keywords ?? []).slice(0, 3)].map((category) => (
+                                <Link key={category} href={`/?q=${encodeURIComponent(category)}`} className="border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">{category}</Link>
+                              ))}
+                            </div>
+                            <button type="button" onClick={() => void visitSponsoredAd(ad, shop.slug)} className="mt-4 w-full bg-[#0B192C] px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">
+                              Visit storefront
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
 
             {!directory && filtered.visibleProducts.length > 6 && (
               <section className="mt-10">

@@ -25,7 +25,7 @@ function getErrorMessage(error: unknown): string {
 export default function ShopOnboardingForm() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
-  const [backgroundColor, setBackgroundColor] = useState("#F8FAFC");
+  const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
   const [accentColor, setAccentColor] = useState("#F59E0B");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,9 +34,9 @@ export default function ShopOnboardingForm() {
     let active = true;
     async function checkAccount() {
       try {
-        const { data, error: authError } = await supabase.auth.getUser();
+        const { data, error: authError } = await supabase.auth.getSession();
         if (authError) throw authError;
-        if (!data.user) {
+        if (!data.session?.user) {
           router.replace("/login");
           return;
         }
@@ -44,7 +44,7 @@ export default function ShopOnboardingForm() {
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("role")
-          .eq("id", data.user.id)
+          .eq("id", data.session.user.id)
           .maybeSingle();
         if (profileError) throw profileError;
         if (!active) return;
@@ -52,7 +52,7 @@ export default function ShopOnboardingForm() {
           router.replace("/dashboard");
           return;
         }
-        setUserId(data.user.id);
+        setUserId(data.session.user.id);
       } catch (checkError) {
         if (active) {
           setError(

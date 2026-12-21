@@ -11,6 +11,11 @@ type AuthFormProps = {
 
 type AccountRole = "buyer" | "buyer_seller";
 
+function getSafeReturnPath() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next?.startsWith("/") && !next.startsWith("//") ? next : null;
+}
+
 function getErrorMessage(error: unknown): string {
   if (
     typeof error === "object" &&
@@ -32,6 +37,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const isSignup = mode === "signup";
   const [role, setRole] = useState<AccountRole>("buyer");
+  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,11 +56,21 @@ export default function AuthForm({ mode }: AuthFormProps) {
       if (isSignup) {
         const fullName = String(formData.get("full_name") ?? "").trim();
         const phoneNumber = String(formData.get("phone_number") ?? "").trim();
+        const deliveryCounty = String(formData.get("delivery_county") ?? "").trim();
+        const deliveryTown = String(formData.get("delivery_town") ?? "").trim();
+        if (!privacyConsent) throw new Error("Accept the privacy and data handling notice to create an account.");
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { full_name: fullName, phone_number: phoneNumber, role },
+            data: {
+              full_name: fullName,
+              phone_number: phoneNumber,
+              role,
+              delivery_county: deliveryCounty,
+              delivery_town: deliveryTown,
+              privacy_consent: true,
+            },
           },
         });
 
@@ -67,11 +83,14 @@ export default function AuthForm({ mode }: AuthFormProps) {
               full_name: fullName,
               phone_number: phoneNumber,
               role,
+              delivery_county: deliveryCounty,
+              delivery_town: deliveryTown,
+              privacy_consent_at: new Date().toISOString(),
             },
             { onConflict: "id" },
           );
           if (profileError) throw profileError;
-          router.push(role === "buyer_seller" ? "/onboarding/shop" : "/dashboard");
+          router.push(getSafeReturnPath() ?? (role === "buyer_seller" ? "/onboarding/shop" : "/dashboard"));
           return;
         }
 
@@ -96,12 +115,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
           full_name: String(metadata.full_name ?? ""),
           phone_number: String(metadata.phone_number ?? ""),
           role: accountRole,
+          delivery_county: String(metadata.delivery_county ?? ""),
+          delivery_town: String(metadata.delivery_town ?? ""),
+          privacy_consent_at: metadata.privacy_consent ? new Date().toISOString() : null,
         },
         { onConflict: "id" },
       );
       if (profileError) throw profileError;
 
-      router.push(accountRole === "buyer_seller" ? "/onboarding/shop" : "/dashboard");
+      router.push(getSafeReturnPath() ?? (accountRole === "buyer_seller" ? "/onboarding/shop" : "/dashboard"));
     } catch (submitError) {
       console.error("Authentication request failed:", submitError);
       setError(getErrorMessage(submitError));
@@ -152,6 +174,28 @@ export default function AuthForm({ mode }: AuthFormProps) {
                   placeholder="+254 7XX XXX XXX"
                 />
               </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-medium text-[#343c36]">
+                  Delivery county
+                  <input
+                    required
+                    name="delivery_county"
+                    autoComplete="address-level1"
+                    className="mt-2 w-full border border-[#deded6] px-4 py-3 outline-none focus:border-[#F59E0B]"
+                    placeholder="e.g. Nakuru"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-[#343c36]">
+                  Delivery town
+                  <input
+                    required
+                    name="delivery_town"
+                    autoComplete="address-level2"
+                    className="mt-2 w-full border border-[#deded6] px-4 py-3 outline-none focus:border-[#F59E0B]"
+                    placeholder="e.g. Naivasha"
+                  />
+                </label>
+              </div>
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-[#343c36]">
                   How will you use Kamukunji Market?
@@ -191,6 +235,19 @@ export default function AuthForm({ mode }: AuthFormProps) {
                   ))}
                 </div>
               </fieldset>
+              <label className="flex items-start gap-3 border border-slate-200 bg-slate-50 p-3 text-sm leading-5 text-slate-700">
+                <input
+                  required
+                  type="checkbox"
+                  checked={privacyConsent}
+                  onChange={(event) => setPrivacyConsent(event.target.checked)}
+                  className="mt-1 h-4 w-4 accent-amber-500"
+                />
+                <span>
+                  I consent to the handling of my account and delivery details to operate
+                  Kamukunji Market, process orders, and coordinate parcel delivery.
+                </span>
+              </label>
             </>
           )}
 

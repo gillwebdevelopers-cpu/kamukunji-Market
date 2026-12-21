@@ -22,6 +22,22 @@ export default function ShopMapPinSettings({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  function captureCurrentLocation() {
+    setError("");
+    if (!navigator.geolocation) {
+      setError("Location access is not available in this browser.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(String(position.coords.latitude));
+        setLongitude(String(position.coords.longitude));
+      },
+      (geoError) => setError(geoError.message),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -106,6 +122,9 @@ export default function ShopMapPinSettings({
         >
           Find coordinates in OpenStreetMap
         </a>
+        <button type="button" onClick={captureCurrentLocation} className="ml-4 text-sm font-semibold text-[#0B192C] underline">
+          Capture current GPS pin
+        </button>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
         <button

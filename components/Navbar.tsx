@@ -18,15 +18,19 @@ import {
   LayoutDashboard,
   LogIn,
   MapPin,
+  MessageCircle,
   Search,
   SlidersHorizontal,
   Shield,
+  ShoppingCart,
   Store,
+  PackageCheck,
   UserRound,
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useMarketplaceUI } from "@/components/MarketplaceUIProvider";
+import { recordMarketInterest } from "@/lib/interest";
 
 type AccountState = {
   email: string;
@@ -83,6 +87,22 @@ function AccountLinks({
     return (
       <>
         <Link
+          href="/cart"
+          onClick={onNavigate}
+          className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+        >
+          <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+          My cart
+        </Link>
+        <Link
+          href="/orders"
+          onClick={onNavigate}
+          className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+        >
+          <PackageCheck aria-hidden="true" className="h-4 w-4" />
+          Orders &amp; tracking
+        </Link>
+        <Link
           href="/login"
           onClick={onNavigate}
           className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
@@ -105,6 +125,22 @@ function AccountLinks({
   const isSeller = account.role === "buyer_seller" || account.role === "super_admin";
   return (
     <>
+      <Link
+        href="/cart"
+        onClick={onNavigate}
+        className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+      >
+        <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+        My cart
+      </Link>
+      <Link
+        href="/orders"
+        onClick={onNavigate}
+        className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+      >
+        <PackageCheck aria-hidden="true" className="h-4 w-4" />
+        Orders &amp; tracking
+      </Link>
       <p className="truncate px-3 py-2 text-xs text-slate-500">{account.email}</p>
       {isSeller && account.shopSlug && (
         <Link
@@ -144,7 +180,7 @@ function KamukunjiLogo() {
       <svg
         aria-hidden="true"
         viewBox="0 0 56 56"
-        className="h-11 w-11"
+        className="h-12 w-12"
         fill="none"
       >
         <path
@@ -154,12 +190,15 @@ function KamukunjiLogo() {
           strokeWidth="2.5"
           strokeLinejoin="round"
         />
-        <path d="M13.5 21h29v5h-29z" fill="#F59E0B" />
-        <path d="M16.5 26v9.5h11V31a4 4 0 0 0-8 0v4.5" stroke="white" strokeWidth="2.5" />
-        <path d="M32 27.5v8m0-4 7-4m-7 4 7 4" stroke="#F59E0B" strokeWidth="2.8" strokeLinecap="square" strokeLinejoin="miter" />
+        <path d="M14 20h28v4H14z" fill="#F59E0B" />
+        <path d="M16 24h24v2H16z" fill="#fff" opacity=".92" />
+        <path d="M18 29h8v8h-8zM31 29h7v8h-7z" fill="none" stroke="#fff" strokeWidth="2" />
+        <path d="M13 18h30M21 15v3m14-3v3" stroke="#F59E0B" strokeWidth="2" strokeLinecap="square" />
+        <path d="M18 29v12m0-7 11-8m-9 9 10 6" stroke="#fff" strokeWidth="3.2" strokeLinecap="square" strokeLinejoin="miter" />
+        <path d="m27 40 6 1-4-5z" fill="#F59E0B" />
       </svg>
       <span className="leading-none">
-        <span className="block text-base font-black tracking-[0.12em] text-white sm:text-lg">
+        <span className="block text-base font-black tracking-[0.14em] text-white sm:text-xl">
           KAMUKUNJI
         </span>
       </span>
@@ -190,9 +229,9 @@ function NavbarContent() {
     async function loadAccount(user?: User | null) {
       let currentUser = user;
       if (currentUser === undefined) {
-        const { data, error: authError } = await supabase.auth.getUser();
+        const { data, error: authError } = await supabase.auth.getSession();
         if (authError) throw authError;
-        currentUser = data.user;
+        currentUser = data.session?.user ?? null;
       }
       if (!currentUser) {
         if (active) setAccount(null);
@@ -242,6 +281,7 @@ function NavbarContent() {
     event.preventDefault();
     const query = searchQuery.trim();
     setSearchQuery(query);
+    if (query) recordMarketInterest("searches", query);
     setFiltersOpen(false);
     setAccountMenuOpen(false);
     router.push(query ? `/?q=${encodeURIComponent(query)}` : "/");
@@ -258,13 +298,13 @@ function NavbarContent() {
     setAccountMenuOpen(false);
   }
 
-  const accountLabel = account ? "My Stall" : "Sign In";
+  const accountLabel = account ? "My Stall" : "Account";
 
   return (
     <>
       {pathname !== "/fyp" && (
         <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0B192C] px-4 text-white shadow-md sm:px-7">
-          <div className="mx-auto grid min-h-[5rem] max-w-7xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 py-3 lg:grid-cols-[auto_minmax(18rem,1fr)_auto] lg:gap-8">
+          <div className="mx-auto grid min-h-[5rem] max-w-7xl grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 py-3 lg:grid-cols-[auto_minmax(18rem,1fr)_auto_auto] lg:gap-5">
             <KamukunjiLogo />
             <form
               onSubmit={submitSearch}
@@ -274,7 +314,7 @@ function NavbarContent() {
               <label htmlFor="global-market-search" className="sr-only">
                 Search products and shops
               </label>
-              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-slate-900">
+              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-white px-4 py-2.5 text-slate-900">
                 <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-500" />
                 <input
                   id="global-market-search"
@@ -291,7 +331,7 @@ function NavbarContent() {
                 type="button"
                 aria-expanded={filtersOpen}
                 onClick={toggleFilters}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2.5 text-sm font-bold transition ${
                   filtersOpen
                     ? "bg-amber-300 text-[#0B192C]"
                     : "bg-amber-500 text-[#0B192C] hover:bg-amber-400"
@@ -301,13 +341,21 @@ function NavbarContent() {
                 Filters
               </button>
             </form>
-            <div className="relative order-2 justify-self-end lg:order-3">
+            <div className="order-2 flex items-center gap-2 justify-self-end lg:order-3">
+              <Link
+                href="/chat"
+                aria-label="Open messages"
+                className="inline-flex h-10 w-10 items-center justify-center border border-white/30 text-white transition hover:border-amber-400 hover:text-amber-300"
+              >
+                <MessageCircle aria-hidden="true" className="h-5 w-5" />
+              </Link>
+              <div className="relative">
               <button
                 type="button"
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 onClick={() => setAccountMenuOpen((open) => !open)}
-                className="rounded-lg border border-white/30 px-4 py-2.5 text-sm font-bold text-white transition hover:border-amber-400 hover:text-amber-300"
+                className="rounded-md border border-white/30 px-3 py-2.5 text-sm font-bold text-white transition hover:border-amber-400 hover:text-amber-300"
               >
                 {accountLabel}
               </button>
@@ -323,6 +371,7 @@ function NavbarContent() {
                   />
                 </div>
               )}
+              </div>
             </div>
           </div>
         </header>
@@ -340,7 +389,7 @@ function NavbarContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="stall-drawer-title"
-            className="absolute inset-x-0 bottom-16 animate-[drawer-up_180ms_ease-out] rounded-t-lg bg-white p-5 pb-6 shadow-2xl"
+            className="absolute inset-x-0 bottom-16 animate-[drawer-up_180ms_ease-out] rounded-t-md bg-white p-5 pb-6 shadow-2xl"
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-md bg-slate-300" />
             <div className="mb-3 flex items-center justify-between">

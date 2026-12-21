@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import ProductManager from "@/components/ProductManager";
 import PayoutSettings from "@/components/PayoutSettings";
 import ShopMapPinSettings from "@/components/ShopMapPinSettings";
+import SellerAdminPanel from "@/components/SellerAdminPanel";
 import { supabase } from "@/lib/supabase";
 
 type Shop = {
@@ -25,6 +26,10 @@ type Shop = {
   map_latitude: number | null;
   map_longitude: number | null;
   paystack_subaccount_code: string | null;
+  storefront_image_url: string;
+  hero_banner_url: string;
+  slogan: string;
+  whatsapp_number: string;
 };
 
 function isColor(value: string | undefined, fallback: string) {
@@ -35,21 +40,26 @@ export default function ShopDashboard() {
   const router = useRouter();
   const [shop, setShop] = useState<Shop | null>(null);
   const [role, setRole] = useState<string | null>(null);
-  const [backgroundColor, setBackgroundColor] = useState("#f7f5ef");
-  const [accentColor, setAccentColor] = useState("#176b45");
+  const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
+  const [accentColor, setAccentColor] = useState("#F59E0B");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState<"store" | "admin">("store");
+  const [storefrontImageUrl, setStorefrontImageUrl] = useState("");
+  const [heroBannerUrl, setHeroBannerUrl] = useState("");
+  const [slogan, setSlogan] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
 
   useEffect(() => {
     let active = true;
     let channel: ReturnType<typeof supabase.channel> | undefined;
 
     async function loadShop() {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const { data: authData, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
-      if (!authData.user) {
+      if (!authData.session?.user) {
         router.replace("/login");
         return;
       }
@@ -57,7 +67,7 @@ export default function ShopDashboard() {
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("role")
-        .eq("id", authData.user.id)
+        .eq("id", authData.session.user.id)
         .maybeSingle();
       if (profileError) throw profileError;
       if (!active) return;
@@ -66,9 +76,9 @@ export default function ShopDashboard() {
       const { data, error: shopError } = await supabase
         .from("shops")
         .select(
-          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code",
+          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
         )
-        .eq("owner_id", authData.user.id)
+        .eq("owner_id", authData.session.user.id)
         .limit(1)
         .maybeSingle();
       if (shopError) throw shopError;
@@ -82,10 +92,14 @@ export default function ShopDashboard() {
 
       const currentShop = data as Shop;
       setShop(currentShop);
+      setStorefrontImageUrl(currentShop.storefront_image_url ?? "");
+      setHeroBannerUrl(currentShop.hero_banner_url ?? "");
+      setSlogan(currentShop.slogan ?? "");
+      setWhatsappNumber(currentShop.whatsapp_number ?? "");
       setBackgroundColor(
-        isColor(currentShop.theme_config?.backgroundColor, "#f7f5ef"),
+        isColor(currentShop.theme_config?.backgroundColor, "#FFFFFF"),
       );
-      setAccentColor(isColor(currentShop.theme_config?.accentColor, "#176b45"));
+      setAccentColor(isColor(currentShop.theme_config?.accentColor, "#F59E0B"));
 
       channel = supabase
         .channel(`dashboard-shop-${currentShop.id}`)
@@ -130,7 +144,7 @@ export default function ShopDashboard() {
       .update({ theme_config: { backgroundColor, accentColor } })
       .eq("id", shop.id)
       .select(
-        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code",
+        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
       )
       .single();
 
@@ -153,7 +167,7 @@ export default function ShopDashboard() {
       .update({ is_physically_open: !shop.is_physically_open })
       .eq("id", shop.id)
       .select(
-        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code",
+        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
       )
       .single();
 
@@ -166,6 +180,35 @@ export default function ShopDashboard() {
           ? "Your shop is now marked physically open."
           : "Your shop is now marked physically closed.",
       );
+    }
+    setBusy(false);
+  }
+
+  async function saveStorefrontDetails() {
+    if (!shop) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const savedImage = storefrontImageUrl.trim();
+    const savedBanner = heroBannerUrl.trim();
+    const savedSlogan = slogan.trim();
+    const savedPhone = whatsappNumber.trim();
+    const { error: updateError } = await supabase.from("shops").update({
+      storefront_image_url: savedImage || null,
+      hero_banner_url: savedBanner || null,
+      slogan: savedSlogan,
+      whatsapp_number: savedPhone,
+    }).eq("id", shop.id);
+    if (updateError) setError(updateError.message);
+    else {
+      setShop((current) => current ? {
+        ...current,
+        storefront_image_url: savedImage,
+        hero_banner_url: savedBanner,
+        slogan: savedSlogan,
+        whatsapp_number: savedPhone,
+      } : current);
+      setNotice("Storefront details saved.");
     }
     setBusy(false);
   }
@@ -221,6 +264,23 @@ export default function ShopDashboard() {
           <p className="mt-8 text-sm text-[#68716a]">Loading your shop…</p>
         ) : shop ? (
           <>
+          <div className="mt-7 flex gap-2 border-b border-slate-200" role="tablist" aria-label="Seller dashboard sections">
+            {(["store", "admin"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className={`border-b-2 px-4 py-3 text-sm font-bold capitalize ${
+                  activeTab === tab ? "border-amber-500 text-[#0B192C]" : "border-transparent text-slate-500 hover:text-[#0B192C]"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          {activeTab === "store" && <>
           <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -323,6 +383,16 @@ export default function ShopDashboard() {
                   Save theme
                 </button>
               </div>
+              <div className="mt-8 space-y-4 border-t border-slate-200 pt-6">
+                <h3 className="font-semibold text-[#0B192C]">Storefront media &amp; contact</h3>
+                {!storefrontImageUrl && <p className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Add a storefront photo so buyers can recognize your stall.</p>}
+                {!heroBannerUrl && <p className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Add a wide hero banner to make your storefront stand out.</p>}
+                <label className="block text-sm font-medium">Storefront photo URL<input type="url" value={storefrontImageUrl} onChange={(event) => setStorefrontImageUrl(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="https://…" /></label>
+                <label className="block text-sm font-medium">Hero banner URL<input type="url" value={heroBannerUrl} onChange={(event) => setHeroBannerUrl(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="https://…" /></label>
+                <label className="block text-sm font-medium">Store slogan<input maxLength={180} value={slogan} onChange={(event) => setSlogan(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="Your Kamukunji promise" /></label>
+                <label className="block text-sm font-medium">WhatsApp number<input type="tel" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="+254…" /></label>
+                <button type="button" disabled={busy} onClick={() => void saveStorefrontDetails()} className="w-full bg-[#0B192C] px-4 py-3 font-semibold text-white disabled:opacity-50">Save storefront details</button>
+              </div>
             </section>
           </div>
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -341,6 +411,10 @@ export default function ShopDashboard() {
             />
           </div>
           <ProductManager shopId={shop.id} />
+          </>}
+          {activeTab === "admin" && (
+            <SellerAdminPanel shopId={shop.id} storefrontImageUrl={storefrontImageUrl} />
+          )}
           </>
         ) : role === "super_admin" ? (
           <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-8 shadow-sm">

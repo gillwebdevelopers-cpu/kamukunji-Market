@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { recordMarketInterest } from "@/lib/interest";
 
 type ReviewTarget = "product" | "shop";
 
@@ -22,9 +23,11 @@ type OwnReview = {
 export default function ReviewSection({
   target,
   targetId,
+  productCategory = "",
 }: {
   target: ReviewTarget;
   targetId: string;
+  productCategory?: string;
 }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [ownReview, setOwnReview] = useState<OwnReview>(null);
@@ -42,9 +45,9 @@ export default function ReviewSection({
     let active = true;
 
     async function loadReviews() {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const { data: authData, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
-      const currentUserId = authData.user?.id ?? "";
+      const currentUserId = authData.session?.user?.id ?? "";
 
       const publicQuery = target === "product"
         ? supabase
@@ -143,6 +146,9 @@ export default function ReviewSection({
           );
       if (result.error) throw result.error;
       setOwnReview({ rating, comment: comment.trim() });
+      if (target === "product" && productCategory) {
+        recordMarketInterest("commentedCategories", productCategory);
+      }
       setReload((current) => current + 1);
     } catch (submitError: unknown) {
       setError(
@@ -154,7 +160,7 @@ export default function ReviewSection({
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <section id="reviews" className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import ReviewSection from "@/components/ReviewSection";
+import FollowShopButton from "@/components/FollowShopButton";
 
 type Shop = {
   id: string;
@@ -19,6 +20,10 @@ type Shop = {
     accentColor?: string;
   } | null;
   is_physically_open: boolean;
+  storefront_image_url: string | null;
+  hero_banner_url: string | null;
+  slogan: string;
+  whatsapp_number: string;
 };
 
 type Product = {
@@ -52,7 +57,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       const { data, error: queryError } = await supabase
         .from("shops")
         .select(
-          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open",
+          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -64,9 +69,9 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       }
 
       setShop(data as Shop);
-      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const { data: authData, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
-      setIsOwner(authData.user?.id === data.owner_id);
+      setIsOwner(authData.session?.user?.id === data.owner_id);
       const { data: productData, error: productError } = await supabase
         .from("products")
         .select(
@@ -182,6 +187,13 @@ export default function PublicStorefront({ slug }: { slug: string }) {
     >
       <div className="mx-auto max-w-5xl">
         <section className="mt-10 overflow-hidden rounded-lg bg-white shadow-sm">
+          {shop.hero_banner_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shop.hero_banner_url} alt={`${shop.name} banner`} className="max-h-80 w-full object-cover" />
+          ) : shop.storefront_image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shop.storefront_image_url} alt={`${shop.name} storefront`} className="max-h-80 w-full object-cover" />
+          ) : null}
           <div className="p-7 sm:p-12">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
@@ -210,9 +222,17 @@ export default function PublicStorefront({ slug }: { slug: string }) {
               {shop.name}
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#68716a]">
-              Find this stall in person at Kamukunji Market. Check the location details
-              below before you visit.
+              {shop.slogan || "Find this stall in person at Kamukunji Market. Check the location details below before you visit."}
             </p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <FollowShopButton shopId={shop.id} shopSlug={shop.slug} />
+              {!isOwner && (
+                <Link href={`/chat?to=${encodeURIComponent(shop.owner_id)}&name=${encodeURIComponent(shop.name)}`} className="border border-[#0B192C] px-4 py-2 text-sm font-semibold text-[#0B192C]">Chat with seller</Link>
+              )}
+              {shop.whatsapp_number.replace(/\D/g, "") && (
+                <a href={`https://wa.me/${shop.whatsapp_number.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">WhatsApp</a>
+              )}
+            </div>
           </div>
           <div className="px-7 pb-7 sm:px-12 sm:pb-12">
             <div

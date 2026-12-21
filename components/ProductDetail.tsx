@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MapPin, Store } from "lucide-react";
 import ReviewSection from "@/components/ReviewSection";
+import AddToCartButton from "@/components/AddToCartButton";
+import EngagementButtons from "@/components/EngagementButtons";
 import { supabase } from "@/lib/supabase";
 
 type Product = {
@@ -104,6 +106,12 @@ export default function ProductDetail({ productId }: { productId: string }) {
     );
   }
 
+  const qualityChecksPassed = product.verification_status === "approved"
+    && product.title.trim().length >= 2
+    && Number(product.retail_price) > 0
+    && Number(product.wholesale_price) > 0
+    && product.images.length > 0;
+
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-7 sm:py-12">
       <div className="mx-auto max-w-6xl">
@@ -184,6 +192,21 @@ export default function ProductDetail({ productId }: { productId: string }) {
               <Store aria-hidden="true" className="h-5 w-5 text-amber-400" />
               Visit {shop.name}
             </Link>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <AddToCartButton productId={product.id} />
+              <Link
+                href="/cart"
+                className="flex items-center justify-center border border-[#0B192C] px-4 py-3 text-sm font-semibold text-[#0B192C] hover:bg-slate-50"
+              >
+                View Cart
+              </Link>
+            </div>
+            <div className="mt-4">
+              <EngagementButtons productId={product.id} productTitle={product.title} category={product.category} />
+            </div>
+            <p className={`mt-4 inline-flex items-center gap-2 border px-3 py-2 text-xs font-semibold ${qualityChecksPassed ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+              {qualityChecksPassed ? "✓ Automated quality check passed" : "Automated quality check pending"}
+            </p>
             <p className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-600">
               <MapPin aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-amber-600" />
               {shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}
@@ -191,7 +214,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
           </section>
         </div>
         <div className="mt-10">
-          <ReviewSection key={product.id} target="product" targetId={product.id} />
+          <ReviewSection key={product.id} target="product" targetId={product.id} productCategory={product.category} />
         </div>
       </div>
     </main>

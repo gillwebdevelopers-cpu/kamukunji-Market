@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 
 export default function BuyNowButton({
   productId,
@@ -11,12 +13,19 @@ export default function BuyNowButton({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const router = useRouter();
   const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
 
   async function beginCheckout() {
     setBusy(true);
     setError("");
     try {
+      const { data: authData, error: authError } = await supabase.auth.getSession();
+      if (authError) throw authError;
+      if (!authData.session?.user) {
+        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
       if (!publicKey) {
         throw new Error("Online checkout is not configured yet.");
       }
@@ -45,7 +54,7 @@ export default function BuyNowButton({
     <div>
       <button
         type="button"
-        disabled={busy || !publicKey}
+        disabled={busy}
         onClick={() => void beginCheckout()}
         className={`w-full ${
           compact ? "rounded-md px-3 py-2 text-xs" : "rounded-lg px-4 py-3"

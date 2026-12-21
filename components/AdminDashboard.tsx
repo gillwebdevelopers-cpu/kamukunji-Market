@@ -31,6 +31,7 @@ type PlatformSettings = {
   id: number;
   free_shops_remaining: number;
   free_trial_days: number;
+  home_hero_image_url: string | null;
 };
 
 export default function AdminDashboard() {
@@ -39,6 +40,7 @@ export default function AdminDashboard() {
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [freeShops, setFreeShops] = useState("0");
   const [trialDays, setTrialDays] = useState("30");
+  const [heroImageUrl, setHeroImageUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -61,7 +63,7 @@ export default function AdminDashboard() {
           .order("name"),
         supabase
           .from("platform_settings")
-          .select("id,free_shops_remaining,free_trial_days")
+          .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
           .eq("id", 1)
           .single(),
       ]);
@@ -76,6 +78,7 @@ export default function AdminDashboard() {
       setSettings(currentSettings);
       setFreeShops(String(currentSettings.free_shops_remaining));
       setTrialDays(String(currentSettings.free_trial_days));
+      setHeroImageUrl(currentSettings.home_hero_image_url ?? "");
       setLoading(false);
     }
 
@@ -117,9 +120,10 @@ export default function AdminDashboard() {
       .update({
         free_shops_remaining: freeShopsCount,
         free_trial_days: freeTrialDays,
+        home_hero_image_url: heroImageUrl.trim() || null,
       })
       .eq("id", settings.id)
-      .select("id,free_shops_remaining,free_trial_days")
+      .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
       .single();
 
     if (updateError) {
@@ -129,6 +133,7 @@ export default function AdminDashboard() {
       setSettings(updatedSettings);
       setFreeShops(String(updatedSettings.free_shops_remaining));
       setTrialDays(String(updatedSettings.free_trial_days));
+      setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
       setNotice("Subscription settings saved.");
     }
     setBusy("");
@@ -257,6 +262,26 @@ export default function AdminDashboard() {
                 >
                   {busy === "settings" ? "Saving…" : "Save settings"}
                 </button>
+              </div>
+              <div className="mt-6 border-t border-slate-200 pt-5">
+                <label className="block text-sm font-medium text-[#343c36]">
+                  Homepage hero image URL
+                  <input
+                    type="url"
+                    value={heroImageUrl}
+                    onChange={(event) => setHeroImageUrl(event.target.value)}
+                    placeholder="https://…"
+                    className="mt-2 w-full border border-slate-300 px-4 py-3"
+                  />
+                </label>
+                {heroImageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={heroImageUrl}
+                    alt="Homepage hero preview"
+                    className="mt-3 max-h-48 w-full object-cover"
+                  />
+                )}
               </div>
             </section>
 
