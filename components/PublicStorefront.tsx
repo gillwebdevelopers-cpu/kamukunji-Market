@@ -24,6 +24,7 @@ type Shop = {
   } | null;
   is_physically_open: boolean;
   is_verified: boolean;
+  logo_url: string | null;
   storefront_image_url: string | null;
   hero_banner_url: string | null;
   slogan: string | null;
@@ -74,7 +75,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       const { data, error: queryError } = await supabase
         .from("shops")
         .select(
-          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,storefront_image_url,hero_banner_url,slogan,whatsapp_number,map_latitude,map_longitude",
+          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number,map_latitude,map_longitude",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -242,10 +243,6 @@ export default function PublicStorefront({ slug }: { slug: string }) {
             </>
           )}
           <div className="relative z-10 flex min-w-0 flex-col justify-center gap-2 p-3 sm:gap-4 sm:p-7 md:p-10">
-            {shop.storefront_image_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={shop.storefront_image_url} alt={`${shop.name} logo`} className="h-12 w-12 rounded-full border-2 border-white/80 object-cover sm:h-16 sm:w-16" />
-            )}
             <div className="flex flex-wrap gap-1">
               {shop.is_verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-800">
@@ -260,10 +257,23 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                 {rating ? `${rating.average.toFixed(1)} (${rating.count})` : "Unrated"}
               </span>
             </div>
-            <div>
-              <h1 className="text-xl font-black leading-tight drop-shadow sm:text-3xl md:text-5xl" style={{ color: textColor }}>
+            <div className="flex min-w-0 items-center gap-3">
+              {shop.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={shop.logo_url} alt={`${shop.name} profile`} className="h-12 w-12 shrink-0 rounded-full border-2 border-white/80 object-cover sm:h-16 sm:w-16" />
+              ) : (
+                <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-black/40 text-lg font-black text-white sm:h-16 sm:w-16">
+                  {shop.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <h1
+                className="min-w-0 rounded-md px-2 py-1 text-xl font-black leading-tight shadow-lg sm:text-3xl md:text-5xl"
+                style={{ backgroundColor: background, color: textColor }}
+              >
                 {shop.name}
               </h1>
+            </div>
+            <div>
               <p className="mt-1 text-[11px] leading-4 text-white drop-shadow sm:text-sm">
                 {shop.slogan || "Find this stall in person at Kamukunji Market."}
               </p>
@@ -342,12 +352,17 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           </div>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 backdrop-blur-md"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 backdrop-blur-md"
             style={{ background: `linear-gradient(to bottom, transparent, ${background})` }}
           />
         </section>
 
-        <section id="featured-products" className="relative scroll-mt-24 pt-4">
+        <section id="featured-products" className="relative -mt-16 scroll-mt-24 pt-20">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -top-4 h-24 backdrop-blur-md"
+            style={{ background: `linear-gradient(to bottom, transparent, ${background})` }}
+          />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-70">Shop the stall</p>
