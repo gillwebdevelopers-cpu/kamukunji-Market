@@ -419,7 +419,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           href="/dashboard"
           className="fixed bottom-20 right-4 z-30 rounded-lg bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 sm:right-6"
         >
-          Edit in Store Dashboard
+          Edit in Seller Admin
         </Link>
       )}
     </main>

@@ -120,7 +120,6 @@ export default function AdminDashboard() {
       .update({
         free_shops_remaining: freeShopsCount,
         free_trial_days: freeTrialDays,
-        home_hero_image_url: heroImageUrl.trim() || null,
       })
       .eq("id", settings.id)
       .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
@@ -137,6 +136,51 @@ export default function AdminDashboard() {
       setNotice("Subscription settings saved.");
     }
     setBusy("");
+  }
+
+  async function uploadHeroImage(file: File) {
+    if (!settings) return;
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+      setError("Choose an image no larger than 10 MB.");
+      return;
+    }
+
+    setBusy("hero");
+    setError("");
+    setNotice("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Sign in again before uploading the homepage image.");
+
+      const path = `${authData.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+      const { error: uploadError } = await supabase.storage
+        .from("product-images")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+
+      const imageUrl = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+      const { data, error: updateError } = await supabase
+        .from("platform_settings")
+        .update({ home_hero_image_url: imageUrl })
+        .eq("id", settings.id)
+        .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
+        .single();
+      if (updateError) throw updateError;
+
+      const updatedSettings = data as PlatformSettings;
+      setSettings(updatedSettings);
+      setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
+      setNotice("Homepage hero image uploaded and saved.");
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not upload and save the homepage hero image.",
+      );
+    } finally {
+      setBusy("");
+    }
   }
 
   async function updateProductStatus(productId: string, status: "approved" | "rejected") {
@@ -265,15 +309,24 @@ export default function AdminDashboard() {
               </div>
               <div className="mt-6 border-t border-slate-200 pt-5">
                 <label className="block text-sm font-medium text-[#343c36]">
-                  Homepage hero image URL
+                  Homepage hero image
                   <input
-                    type="url"
-                    value={heroImageUrl}
-                    onChange={(event) => setHeroImageUrl(event.target.value)}
-                    placeholder="https://…"
-                    className="mt-2 w-full border border-slate-300 px-4 py-3"
+                    type="file"
+                    accept="image/*"
+                    disabled={busy === "hero" || loading}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void uploadHeroImage(file);
+                    }}
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 disabled:opacity-60"
                   />
                 </label>
+                {busy === "hero" && (
+                  <p role="status" className="mt-2 text-sm text-[#68716a]">
+                    Uploading and saving homepage image…
+                  </p>
+                )}
                 {heroImageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img

@@ -10,6 +10,8 @@ type AuthFormProps = {
 };
 
 type AccountRole = "buyer" | "buyer_seller";
+const EXISTING_ACCOUNT_MESSAGE =
+  "An account with this email already exists. Please sign in instead.";
 
 function getSafeReturnPath() {
   const next = new URLSearchParams(window.location.search).get("next");
@@ -33,18 +35,33 @@ function getErrorMessage(error: unknown): string {
   }
 }
 
+function isExistingAccountError(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const details = error as { code?: unknown; status?: unknown; message?: unknown };
+  return (
+    details.code === "email_exists" ||
+    details.code === "user_already_exists" ||
+    details.code === "conflict" ||
+    details.status === 409 ||
+    (typeof details.message === "string" &&
+      /user already registered|email already exists|email already registered/i.test(details.message))
+  );
+}
+
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const isSignup = mode === "signup";
   const [role, setRole] = useState<AccountRole>("buyer");
   const [privacyConsent, setPrivacyConsent] = useState(false);
   const [error, setError] = useState("");
+  const [emailAlreadyRegistered, setEmailAlreadyRegistered] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setEmailAlreadyRegistered(false);
     setMessage("");
     setBusy(true);
 
@@ -74,7 +91,19 @@ export default function AuthForm({ mode }: AuthFormProps) {
           },
         });
 
-        if (signUpError) throw signUpError;
+        if (signUpError) {
+          if (isExistingAccountError(signUpError)) {
+            setError(EXISTING_ACCOUNT_MESSAGE);
+            setEmailAlreadyRegistered(true);
+            return;
+          }
+          throw signUpError;
+        }
+        if (data.user?.identities?.length === 0) {
+          setError(EXISTING_ACCOUNT_MESSAGE);
+          setEmailAlreadyRegistered(true);
+          return;
+        }
 
         if (data.session && data.user) {
           const { error: profileError } = await supabase.from("profiles").upsert(
@@ -107,8 +136,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
       if (signInError) throw signInError;
 
       const metadata = data.user.user_metadata;
-      const accountRole: AccountRole =
-        metadata.role === "buyer_seller" ? "buyer_seller" : "buyer";
+      const { data: existingProfile, error: existingProfileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (existingProfileError) throw existingProfileError;
+      const accountRole =
+        existingProfile?.role ??
+        (metadata.role === "buyer_seller" ? "buyer_seller" : "buyer");
       const { error: profileError } = await supabase.from("profiles").upsert(
         {
           id: data.user.id,
@@ -123,10 +159,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
       );
       if (profileError) throw profileError;
 
-      router.push(getSafeReturnPath() ?? (accountRole === "buyer_seller" ? "/onboarding/shop" : "/dashboard"));
+      router.push("/");
     } catch (submitError) {
       console.error("Authentication request failed:", submitError);
-      setError(getErrorMessage(submitError));
+      if (isSignup && isExistingAccountError(submitError)) {
+        setError(EXISTING_ACCOUNT_MESSAGE);
+        setEmailAlreadyRegistered(true);
+      } else {
+        setError(getErrorMessage(submitError));
+      }
     } finally {
       setBusy(false);
     }
@@ -279,6 +320,11 @@ export default function AuthForm({ mode }: AuthFormProps) {
             <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </p>
+          )}
+          {emailAlreadyRegistered && (
+            <Link href="/login" className="block text-sm font-semibold text-[#176b45] hover:underline">
+              Sign in instead
+            </Link>
           )}
           {message && (
             <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">

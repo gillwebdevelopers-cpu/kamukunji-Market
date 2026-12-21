@@ -405,12 +405,12 @@ export default function ShopDashboard() {
             KAMUKUNJI MARKET
           </Link>
           <div className="flex items-center gap-3">
-            {role === "super_admin" && (
+            {shop && (
               <Link
-                href="/admin"
-                className="rounded-lg bg-[#20251f] px-4 py-2 text-sm font-semibold text-white hover:bg-black"
+                href={`/shop/${shop.slug}`}
+                className="rounded-lg bg-[#176b45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115638]"
               >
-                Admin dashboard
+                View Public Storefront
               </Link>
             )}
             <button
@@ -660,12 +660,6 @@ export default function ShopDashboard() {
             <p className="mt-2 text-sm leading-6 text-[#68716a]">
               Manage subscription settings, product verification, and registered shops.
             </p>
-            <Link
-              href="/admin"
-              className="mt-5 inline-flex rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
-            >
-              Open admin dashboard
-            </Link>
           </section>
         ) : role === "buyer" ? (
           <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-8 shadow-sm">

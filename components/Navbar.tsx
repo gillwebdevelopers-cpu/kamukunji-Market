@@ -21,7 +21,6 @@ import {
   MessageCircle,
   Search,
   SlidersHorizontal,
-  Shield,
   ShoppingCart,
   Store,
   PackageCheck,
@@ -123,6 +122,38 @@ function AccountLinks({
   }
 
   const isSeller = account.role === "buyer_seller" || account.role === "super_admin";
+  if (isSeller) {
+    return (
+      <>
+        <section className="rounded-lg px-3 py-2">
+          <p className="text-sm font-semibold text-slate-900">Public Storefront</p>
+          {account.shopSlug ? (
+            <Link
+              href={`/shop/${account.shopSlug}`}
+              onClick={onNavigate}
+              className="mt-1 block text-xs text-slate-600 hover:text-emerald-800"
+            >
+              View how buyers see your store
+            </Link>
+          ) : (
+            <p className="mt-1 text-xs text-slate-600">Create your storefront to share it with buyers.</p>
+          )}
+        </section>
+        <section className="rounded-lg px-3 py-2">
+          <p className="text-sm font-semibold text-slate-900">Seller Admin</p>
+          <Link
+            href="/dashboard"
+            onClick={onNavigate}
+            className="mt-1 block text-xs text-slate-600 hover:text-emerald-800"
+          >
+            Edit storefront, products &amp; ads
+          </Link>
+        </section>
+        {error && <p role="status" className="px-3 py-2 text-xs text-red-700">{error}</p>}
+      </>
+    );
+  }
+
   return (
     <>
       <Link
@@ -142,33 +173,14 @@ function AccountLinks({
         Orders &amp; tracking
       </Link>
       <p className="truncate px-3 py-2 text-xs text-slate-500">{account.email}</p>
-      {isSeller && account.shopSlug && (
-        <Link
-          href={`/shop/${account.shopSlug}`}
-          onClick={onNavigate}
-          className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
-        >
-          Public storefront
-        </Link>
-      )}
       <Link
         href="/dashboard"
         onClick={onNavigate}
         className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
       >
         <LayoutDashboard aria-hidden="true" className="h-4 w-4" />
-        {isSeller ? "Store dashboard" : "My account"}
+        My account
       </Link>
-      {account.role === "super_admin" && (
-        <Link
-          href="/admin"
-          onClick={onNavigate}
-          className="flex items-center gap-2 rounded-lg bg-amber-100 px-3 py-2.5 text-sm font-bold text-[#0B192C] hover:bg-amber-200"
-        >
-          <Shield aria-hidden="true" className="h-4 w-4" />
-          Super Admin Panel (/admin)
-        </Link>
-      )}
       {error && <p role="status" className="px-3 py-2 text-xs text-red-700">{error}</p>}
     </>
   );
