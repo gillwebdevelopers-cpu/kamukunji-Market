@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { UserRoundPlus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { recordMarketInterest } from "@/lib/interest";
 
@@ -9,10 +10,12 @@ export default function FollowShopButton({
   shopId,
   shopSlug,
   compact = false,
+  iconOnly = false,
 }: {
   shopId: string;
   shopSlug: string;
   compact?: boolean;
+  iconOnly?: boolean;
 }) {
   const router = useRouter();
   const [following, setFollowing] = useState(false);
@@ -73,11 +76,17 @@ export default function FollowShopButton({
         type="button"
         disabled={busy}
         onClick={() => void toggleFollow()}
-        className={`border border-[#0B192C] font-semibold text-[#0B192C] hover:bg-slate-100 disabled:opacity-50 ${
-          compact ? "px-2.5 py-1 text-xs" : "px-3 py-2 text-sm"
+        aria-label={iconOnly ? (following ? "Unfollow shop" : "Follow shop") : undefined}
+        title={iconOnly ? (following ? "Following" : "Follow") : undefined}
+        className={`font-semibold text-[#0B192C] disabled:opacity-50 ${
+          iconOnly
+            ? "flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white shadow backdrop-blur hover:bg-black/70"
+            : `border border-[#0B192C] hover:bg-slate-100 ${compact ? "px-2.5 py-1 text-xs" : "px-3 py-2 text-sm"}`
         }`}
       >
-        {busy ? "…" : following ? "Following" : "Follow"}
+        {iconOnly ? (
+          <UserRoundPlus aria-hidden="true" className={`h-5 w-5 ${following ? "text-amber-300" : ""}`} />
+        ) : busy ? "…" : following ? "Following" : "Follow"}
       </button>
       {error && <span role="alert" className="ml-2 text-xs text-red-700">{error}</span>}
     </span>

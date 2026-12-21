@@ -163,10 +163,10 @@ function AccountLinks({
         <Link
           href="/admin"
           onClick={onNavigate}
-          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+          className="flex items-center gap-2 rounded-lg bg-amber-100 px-3 py-2.5 text-sm font-bold text-[#0B192C] hover:bg-amber-200"
         >
           <Shield aria-hidden="true" className="h-4 w-4" />
-          Admin dashboard
+          Super Admin Panel (/admin)
         </Link>
       )}
       {error && <p role="status" className="px-3 py-2 text-xs text-red-700">{error}</p>}

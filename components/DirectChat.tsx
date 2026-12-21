@@ -74,6 +74,7 @@ export default function DirectChat() {
     async function initialize() {
       const { data, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
+      if (!active) return;
       if (!data.session?.user) {
         setLoading(false);
         return;
@@ -81,7 +82,8 @@ export default function DirectChat() {
       const id = data.session.user.id;
       setUserId(id);
       await loadMessages(id);
-      channel = supabase.channel(`direct-messages-${id}`)
+      if (!active) return;
+      channel = supabase.channel(`direct-messages-${id}-${crypto.randomUUID()}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "direct_messages" }, () => {
           void loadMessages(id).catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : "Could not refresh messages."));
         })

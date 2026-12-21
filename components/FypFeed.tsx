@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, MessageCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import BuyNowButton from "@/components/BuyNowButton";
 import FollowShopButton from "@/components/FollowShopButton";
@@ -20,7 +20,7 @@ type Shop = {
   stall_number: string;
   owner_id: string;
   storefront_image_url: string | null;
-  whatsapp_number: string;
+  whatsapp_number: string | null;
   map_latitude: number | null;
   map_longitude: number | null;
 };
@@ -33,7 +33,7 @@ type Product = {
   retail_price: number;
   wholesale_price: number;
   minimum_order_quantity: number;
-  images: string[];
+  images: string[] | null;
   verification_video_url: string;
   verification_status: string;
   in_stock: boolean;
@@ -51,11 +51,9 @@ type EngagementSummary = {
 function VideoSlide({
   product,
   shop,
-  counts,
 }: {
   product: Product;
   shop: Shop;
-  counts?: EngagementSummary;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
@@ -91,7 +89,8 @@ function VideoSlide({
     return () => observer.disconnect();
   }, [product.category, product.id]);
 
-  const phone = shop.whatsapp_number.replace(/\D/g, "");
+  const phone = (shop?.whatsapp_number ?? "").replace(/\D/g, "");
+  const images = product?.images ?? [];
   const coordinates = shop.map_latitude !== null && shop.map_longitude !== null
     ? `${shop.map_latitude},${shop.map_longitude}`
     : "-1.2858,36.8355";
@@ -101,7 +100,7 @@ function VideoSlide({
       <video
         ref={videoRef}
         src={product.verification_video_url}
-        poster={product.images?.[0]}
+        poster={images[0]}
         className="absolute inset-0 h-[calc(100dvh-4rem)] w-full bg-black object-cover"
         autoPlay
         muted={muted}
@@ -111,7 +110,7 @@ function VideoSlide({
         aria-label={`${product.title} at ${shop.name}`}
         onClick={() => setMuted((current) => !current)}
       />
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pb-4 text-white sm:p-5 sm:pb-6">
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pb-4 pr-16 text-white sm:p-5 sm:pb-6 sm:pr-20">
         <div className="flex items-center gap-2">
           {shop.storefront_image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -127,21 +126,39 @@ function VideoSlide({
         </p>
         <p className="mt-1 text-sm font-bold text-amber-300">
           KES {Number(product.retail_price).toLocaleString()}
-          <span className="ml-2 text-[10px] font-medium text-white/70">{(counts?.view_count ?? 0).toLocaleString()} views</span>
         </p>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-          <div className="min-w-[5rem]"><BuyNowButton productId={product.id} compact /></div>
+        <div className="mt-3 flex gap-2">
+          <div className="min-w-0 flex-1"><BuyNowButton productId={product.id} compact /></div>
           <Link
             href={`/shop/${shop.slug}`}
-            className="flex shrink-0 items-center border border-white/60 px-3 py-2 text-center text-[11px] font-semibold text-white backdrop-blur transition hover:bg-white/10"
+            className="flex min-w-0 flex-1 items-center justify-center border border-white/60 px-2 py-2 text-center text-[11px] font-semibold text-white backdrop-blur transition hover:bg-white/10"
           >
             Visit Stall
           </Link>
-          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer" className="flex shrink-0 items-center border border-white/60 px-3 py-2 text-[11px] font-semibold text-white">Get Location</a>
-          {phone && <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className="flex shrink-0 items-center border border-white/60 px-3 py-2 text-[11px] font-semibold text-white">WhatsApp</a>}
-          <div className="shrink-0"><FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact /></div>
-          <EngagementButtons productId={product.id} productTitle={product.title} category={product.category} compact />
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-center justify-center border border-white/60 px-2 py-2 text-center text-[11px] font-semibold text-white">Get Location</a>
         </div>
+      </div>
+      <div className="absolute right-3 bottom-28 z-20 flex flex-col items-center gap-3">
+        <FollowShopButton shopId={shop.id} shopSlug={shop.slug} iconOnly />
+        <EngagementButtons
+          productId={product.id}
+          productTitle={product.title}
+          category={product.category}
+          compact
+          vertical
+        />
+        {phone && (
+          <a
+            href={`https://wa.me/${phone}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="WhatsApp shop"
+            title="WhatsApp"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white shadow backdrop-blur hover:bg-black/70"
+          >
+            <MessageCircle aria-hidden="true" className="h-5 w-5" />
+          </a>
+        )}
       </div>
     </article>
   );
@@ -275,7 +292,7 @@ export default function FypFeed({ videoId = "" }: { videoId?: string }) {
             id={`fyp-${product.id}`}
             className="h-full snap-start snap-always"
           >
-            <VideoSlide product={product} shop={shop} counts={engagement[product.id]} />
+            <VideoSlide product={product} shop={shop} />
           </div>
         ) : null;
       })}

@@ -13,11 +13,13 @@ export default function EngagementButtons({
   productTitle,
   category,
   compact = false,
+  vertical = false,
 }: {
   productId: string;
   productTitle: string;
   category: string;
   compact?: boolean;
+  vertical?: boolean;
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(false);
@@ -113,24 +115,26 @@ export default function EngagementButtons({
     }
   }
 
-  const buttonClass = compact
+  const buttonClass = vertical
+    ? "flex w-10 flex-col items-center gap-0.5 rounded-full bg-black/50 px-1 py-1.5 text-[9px] font-semibold text-white shadow backdrop-blur"
+    : compact
     ? "flex shrink-0 items-center gap-1 border border-white/60 px-2.5 py-2 text-[11px] font-semibold text-white"
     : "inline-flex items-center gap-2 border border-slate-300 px-3 py-2 text-sm font-semibold text-[#0B192C]";
 
   return (
     <div>
-      <div className="flex items-center gap-2">
+      <div className={vertical ? "flex flex-col items-center gap-3" : "flex items-center gap-2"}>
         <button type="button" onClick={() => void toggle("like")} className={buttonClass} aria-label={liked ? "Unlike product" : "Like product"}>
-          <Heart aria-hidden="true" className={`h-4 w-4 ${liked ? "fill-rose-400 text-rose-400" : ""}`} />{compact ? "Like" : ""} {summary.like_count}
+          <Heart aria-hidden="true" className={`h-5 w-5 ${liked ? "fill-rose-400 text-rose-400" : ""}`} />{vertical ? <span>{summary.like_count}</span> : <>{compact ? "Like" : ""} {summary.like_count}</>}
         </button>
         <button type="button" onClick={() => void openComments()} className={buttonClass} aria-label="View comments">
-          <MessageSquare aria-hidden="true" className="h-4 w-4" />{compact ? "Comment" : ""} {summary.comment_count}
+          <MessageSquare aria-hidden="true" className="h-5 w-5" />{vertical ? <span>{summary.comment_count}</span> : <>{compact ? "Comment" : ""} {summary.comment_count}</>}
         </button>
         <button type="button" onClick={() => void toggle("save")} className={buttonClass} aria-label={saved ? "Unsave product" : "Save product"}>
-          <Bookmark aria-hidden="true" className={`h-4 w-4 ${saved ? "fill-amber-300 text-amber-300" : ""}`} />{compact ? (saved ? "Saved" : "Save") : ""}
+          <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-amber-300 text-amber-300" : ""}`} />{vertical ? <span>{saved ? "Saved" : "Save"}</span> : compact ? (saved ? "Saved" : "Save") : ""}
         </button>
         <button type="button" onClick={() => void share()} className={buttonClass} aria-label="Share product">
-          <Share2 aria-hidden="true" className="h-4 w-4" />Share
+          <Share2 aria-hidden="true" className="h-5 w-5" />{vertical ? <span>Share</span> : "Share"}
         </button>
       </div>
       {error && <p role="status" className={`mt-1 text-xs ${compact ? "text-white/80" : "text-slate-600"}`}>{error}</p>}

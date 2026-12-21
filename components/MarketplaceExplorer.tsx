@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, MapPin, Play, Store, Star } from "lucide-react";
+import { BadgeCheck, MapPin, Play, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useMarketplaceUI } from "@/components/MarketplaceUIProvider";
 import AddToCartButton from "@/components/AddToCartButton";
@@ -50,8 +50,8 @@ type Shop = {
   is_verified: boolean;
   is_sponsored: boolean;
   storefront_image_url: string | null;
-  slogan: string;
-  whatsapp_number: string;
+  slogan: string | null;
+  whatsapp_number: string | null;
 };
 
 function deduplicateSponsoredShops(shops: Shop[]) {
@@ -75,7 +75,7 @@ type Product = {
   retail_price: number;
   wholesale_price: number;
   minimum_order_quantity: number;
-  images: string[];
+  images: string[] | null;
   in_stock: boolean;
   verification_video_url: string | null;
   is_fyp_post: boolean;
@@ -130,6 +130,7 @@ function ProductCard({
   ownShop: boolean;
   rating?: RatingSummary;
 }) {
+  const images = product?.images ?? [];
   return (
     <article className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
       <Link
@@ -140,10 +141,10 @@ function ProductCard({
           recordMarketInterest("clickedShops", shop.slug);
         }}
       >
-        {product.images?.[0] ? (
+        {images[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={product.images[0]}
+            src={images[0]}
             alt={product.title}
             className="aspect-[4/3] w-full object-cover"
           />
@@ -153,52 +154,48 @@ function ProductCard({
           </div>
         )}
       </Link>
-      <div className="p-5">
+      <div className="p-2.5">
         <div className="flex flex-wrap items-center gap-2">
           {ownShop && (
-            <span className="rounded-full bg-[#f1f0eb] px-2.5 py-1 text-[11px] font-semibold text-[#566057]">
+            <span className="rounded-full bg-[#f1f0eb] px-2 py-0.5 text-[10px] font-semibold text-[#566057]">
               Your Stall
             </span>
           )}
           {!product.in_stock && (
-            <span className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700">
+            <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
               Out of stock
             </span>
           )}
         </div>
-        <h3 className="mt-3 line-clamp-2 text-lg font-semibold text-[#20251f]">
+        <h3 className="mt-2 line-clamp-2 text-sm font-semibold text-[#20251f]">
           {product.title}
         </h3>
-        <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-          <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
+        <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
+          <Star aria-hidden="true" className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
           {rating ? `${rating.average.toFixed(1)} (${rating.count})` : "No ratings yet"}
         </p>
-        <p className="mt-1 text-sm text-[#68716a]">{product.category}</p>
-        <p className="mt-4 font-bold text-[#176b45]">
+        <p className="mt-1 truncate text-xs text-[#68716a]">{product.category}</p>
+        <p className="mt-2 text-sm font-bold text-[#176b45]">
           KES {Number(product.retail_price).toLocaleString()}
         </p>
-        <p className="mt-1 text-xs text-[#68716a]">
+        <p className="mt-0.5 text-[10px] text-[#68716a]">
           Wholesale KES {Number(product.wholesale_price).toLocaleString()} · MOQ{" "}
           {product.minimum_order_quantity}
-        </p>
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
-          <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-          {getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}
         </p>
         <Link
           href={`/shop/${shop.slug}`}
           onClick={() => recordMarketInterest("clickedShops", shop.slug)}
-          className="mt-4 flex items-center gap-1 text-sm font-semibold text-[#176b45] hover:underline"
+          className="mt-2 flex min-w-0 items-center gap-1 rounded bg-slate-100 px-1.5 py-1 text-[10px] font-medium text-slate-700 hover:underline"
         >
-          <Store aria-hidden="true" className="h-4 w-4" />
-          {shop.name}
+          <MapPin aria-hidden="true" className="h-3 w-3 shrink-0" />
+          <span className="truncate">{shop.name} · Stall {shop.stall_number}</span>
         </Link>
-        <div className="mt-4">
+        <div className="mt-2">
           <AddToCartButton productId={product.id} compact />
         </div>
         <Link
           href={`/product/${product.id}`}
-          className="mt-3 inline-flex text-sm font-semibold text-amber-700 hover:underline"
+          className="mt-2 inline-flex text-xs font-semibold text-amber-700 hover:underline"
         >
           View product &amp; reviews
         </Link>
@@ -217,26 +214,32 @@ function ShopDirectoryCard({
   rating?: RatingSummary;
 }) {
   const categoriesForShop = [...new Set(products.map((product) => product.category))].slice(0, 5);
-  const phone = shop.whatsapp_number.replace(/\D/g, "");
+  const phone = (shop?.whatsapp_number ?? "").replace(/\D/g, "");
   return (
     <article className="overflow-hidden border border-slate-200 bg-white shadow-sm">
       {shop.storefront_image_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={shop.storefront_image_url} alt={`${shop.name} storefront`} className="h-48 w-full object-cover" />
+        <img src={shop.storefront_image_url} alt={`${shop.name} storefront`} className="aspect-[4/3] w-full object-cover" />
       ) : (
-        <div className="flex h-48 items-center justify-center bg-[#0B192C] text-sm font-semibold text-amber-300">
+        <div className="flex aspect-[4/3] items-center justify-center bg-[#0B192C] text-xs font-semibold text-amber-300">
           Kamukunji Market storefront
         </div>
       )}
-      <div className="p-5">
+      <div className="p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Link href={`/shop/${shop.slug}`} onClick={() => recordMarketInterest("clickedShops", shop.slug)} className="text-lg font-bold text-[#0B192C] hover:underline">
               {shop.name}
             </Link>
-            <p className="mt-1 text-sm text-slate-600">{shop.slogan || "Quality goods from Kamukunji Market."}</p>
+            <p className="mt-1 text-sm text-slate-600">{(shop?.slogan ?? "") || "Quality goods from Kamukunji Market."}</p>
           </div>
           {shop.is_verified && <BadgeCheck aria-label="Verified shop" className="h-5 w-5 shrink-0 text-emerald-700" />}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {shop.is_verified && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">Verified</span>}
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${shop.is_physically_open ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
+            {shop.is_physically_open ? "Open" : "Closed"}
+          </span>
         </div>
         <p className="mt-3 flex items-center gap-1 text-sm font-semibold text-slate-700">
           <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
@@ -253,7 +256,7 @@ function ShopDirectoryCard({
           <MapPin aria-hidden="true" className="h-4 w-4 text-amber-700" />
           {getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}
         </p>
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
           <Link href={`/shop/${shop.slug}`} className="text-sm font-semibold text-[#0B192C] hover:underline">Visit stall</Link>
           {phone && (
@@ -521,28 +524,27 @@ export default function MarketplaceExplorer({
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f5ef] px-4 py-8 sm:px-7 sm:py-12">
+    <main className={`min-h-screen bg-[#f7f5ef] px-3 sm:px-7 ${directory ? "py-4 sm:py-6" : "py-3 sm:py-4"}`}>
       <div className="mx-auto max-w-7xl">
-        <header className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#c36c37]">
-            {directory ? "Explore Kamukunji" : "Your market, one tap away"}
-          </p>
-          <h1 className="mt-3 max-w-4xl text-3xl font-semibold tracking-tight text-[#20251f] sm:text-5xl">
-            {directory ? "Find your next favorite stall." : "Kamukunji stalls, open to everyone."}
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#68716a] sm:text-base">
-            Search products and traders, then narrow your visit by street, building, or floor.
-          </p>
-        </header>
+        {directory && (
+          <header className="mb-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c36c37]">
+              Explore Kamukunji
+            </p>
+            <h1 className="mt-1 text-lg font-bold text-[#0B192C]">Shops &amp; Stalls</h1>
+            <p className="mt-1 text-xs text-[#68716a]">
+              Find a trader by name, location, or category.
+            </p>
+          </header>
+        )}
 
         {!directory && heroImageUrl && (
-          <section className="relative mb-8 min-h-56 overflow-hidden bg-[#0B192C] sm:min-h-72">
+          <section className="relative mb-3 min-h-28 overflow-hidden bg-[#0B192C] sm:min-h-36">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroImageUrl} alt="Kamukunji Market" className="absolute inset-0 h-full w-full object-cover opacity-65" />
-            <div className="relative flex min-h-56 max-w-2xl flex-col justify-end bg-gradient-to-r from-[#0B192C]/90 to-transparent p-6 text-white sm:min-h-72 sm:p-9">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Kamukunji wholesale market</p>
-              <h2 className="mt-2 text-2xl font-black sm:text-4xl">Discover the stalls behind the best deals.</h2>
-              <Link href="/shops" className="mt-4 inline-flex w-fit bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#0B192C]">Explore storefronts</Link>
+            <div className="relative flex min-h-28 max-w-2xl flex-col justify-center bg-gradient-to-r from-[#0B192C]/90 to-transparent p-4 text-white sm:min-h-36 sm:p-6">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">Kamukunji wholesale market</p>
+              <Link href="/shops" className="mt-2 inline-flex w-fit bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#0B192C]">Explore storefronts</Link>
             </div>
           </section>
         )}
@@ -629,7 +631,7 @@ export default function MarketplaceExplorer({
                   </p>
                   <h2 className="mt-1 text-2xl font-semibold text-[#20251f]">Sponsored Stalls</h2>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                   {filtered.sponsored.map((shop) => (
                     <ShopDirectoryCard
                       key={shop.id}
@@ -652,7 +654,7 @@ export default function MarketplaceExplorer({
                     Verified &amp; open now
                   </h2>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                   {filtered.verifiedOpen.map((shop) => (
                     <ShopDirectoryCard
                       key={shop.id}
@@ -676,7 +678,7 @@ export default function MarketplaceExplorer({
                   )}
                 </div>
                 {filtered.otherShops.length > 0 ? (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                     {filtered.otherShops.map((shop) => (
                       <ShopDirectoryCard
                         key={shop.id}
@@ -691,20 +693,20 @@ export default function MarketplaceExplorer({
             )}
 
             {!directory && (
-              <section className="mt-10">
+              <section className="mt-3">
                 <div className="mb-4 flex items-end justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c36c37]">
                       Approved products from every stall
                     </p>
-                    <h2 className="mt-1 text-2xl font-semibold text-[#20251f]">Shop the market</h2>
+                    <h2 className="mt-1 text-lg font-bold text-[#0B192C]">Shop the market</h2>
                   </div>
                   <Link href="/shops" className="text-sm font-semibold text-[#176b45] hover:underline">
                     Browse all shops
                   </Link>
                 </div>
                 {filtered.visibleProducts.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                     {filtered.visibleProducts.slice(0, 6).map((product) => {
                       const shop = filtered.shopById.get(product.shop_id);
                       return shop ? (
@@ -729,27 +731,28 @@ export default function MarketplaceExplorer({
             {!directory && filtered.visibleProducts.some(
               (product) => product.is_fyp_post && product.verification_video_url,
             ) && (
-              <section className="mt-10">
+              <section className="mt-5">
                 <div className="mb-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
                     From the stalls right now
                   </p>
-                  <h2 className="mt-1 text-2xl font-semibold text-[#20251f]">FYP Live Videos</h2>
+                  <h2 className="mt-1 text-lg font-bold text-[#0B192C]">FYP Shorts</h2>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pb-4">
+                <div className="flex flex-nowrap gap-2.5 overflow-x-auto pb-2">
                   {filtered.visibleProducts
                     .filter((product) => product.is_fyp_post && product.verification_video_url)
                     .map((product) => {
                       const shop = filtered.shopById.get(product.shop_id);
+                      const images = product?.images ?? [];
                       return shop ? (
                         <Link
                           key={product.id}
                           href={`/fyp?videoId=${encodeURIComponent(product.id)}`}
-                          className="group relative aspect-[9/16] overflow-hidden rounded-md bg-[#0B192C] shadow-md"
+                          className="group relative aspect-[9/16] w-32 shrink-0 overflow-hidden rounded-md bg-[#0B192C] shadow-md"
                         >
                           <video
                             src={product.verification_video_url ?? undefined}
-                            poster={product.images?.[0]}
+                            poster={images[0]}
                             muted
                             loop
                             playsInline
@@ -777,7 +780,7 @@ export default function MarketplaceExplorer({
             {!directory
               && filtered.visibleProducts.length > 0
               && sponsoredAds.length > 0 && (
-                <section className="mt-10">
+                <section className="mt-5">
                   <div className="mb-4 flex items-end justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Paid placement</p>
@@ -824,9 +827,9 @@ export default function MarketplaceExplorer({
               )}
 
             {!directory && filtered.visibleProducts.length > 6 && (
-              <section className="mt-10">
+              <section className="mt-5">
                 <h2 className="mb-4 text-2xl font-semibold text-[#20251f]">More products</h2>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                   {filtered.visibleProducts.slice(6).map((product) => {
                     const shop = filtered.shopById.get(product.shop_id);
                     return shop ? (
