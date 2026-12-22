@@ -172,23 +172,24 @@ export default function ProductUploadForm() {
         retail_price: retailPrice,
         wholesale_price: wholesalePrice,
         minimum_order_quantity: minimumOrderQuantity,
+        in_stock: true,
         images: imageUrls,
+        image_urls: imageUrls,
         verification_video_url: videoUrl,
+        verification_status: "pending",
+        is_fyp_post: true,
       });
       if (insertError) throw insertError;
 
       router.push("/dashboard");
       router.refresh();
     } catch (submitError) {
-      const errorDetails = submitError as {
-        message?: string;
-        error_description?: string;
-      } | null;
-      const errorMessage =
-        errorDetails?.message ||
-        errorDetails?.error_description ||
-        JSON.stringify(submitError) ||
-        String(submitError);
+      const errorMessage = submitError instanceof Error
+        ? submitError.message
+        : typeof submitError === "object" && submitError !== null
+          && "message" in submitError && typeof submitError.message === "string"
+          ? submitError.message
+          : String(submitError);
       console.error("Product upload failed:", errorMessage);
       setError(errorMessage);
     } finally {

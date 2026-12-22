@@ -115,7 +115,7 @@ export default function ProductManager({ shopId }: { shopId: string }) {
         </div>
         <Link
           href="/dashboard/products/new"
-          className="rounded-lg bg-[#176b45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#115638]"
+          className="rounded-lg bg-amber-500 px-5 py-3 text-sm font-bold text-[#0B192C] shadow-sm hover:bg-amber-400"
         >
           + Add New Product
         </Link>

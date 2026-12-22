@@ -95,83 +95,68 @@ function VideoSlide({
   const images = product?.images ?? [];
 
   return (
-    <article className="relative flex h-full snap-start snap-always items-center justify-center overflow-hidden bg-[#0B192C] px-2 py-3 sm:px-5">
-      {shop.hero_banner_url && (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={shop.hero_banner_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40 blur-sm" />
-          <div className="absolute inset-0 bg-[#0B192C]/55" />
-        </>
-      )}
-      <div className="relative z-10 flex h-full w-full max-w-5xl items-center justify-center gap-2 sm:gap-6">
-        <div className="relative aspect-[9/16] w-[min(43vw,320px)] max-h-full shrink-0 overflow-hidden rounded-lg bg-black shadow-2xl ring-1 ring-white/25">
-          <video
-            ref={videoRef}
-            src={product.verification_video_url}
-            poster={images[0]}
-            className="absolute inset-0 h-full w-full bg-black object-cover"
-            autoPlay
-            muted={muted}
-            loop
-            playsInline
-            preload="metadata"
-            aria-label={`${product.title} at ${shop.name}`}
-            onClick={() => setMuted((current) => !current)}
-          />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent p-2 pb-2.5 pt-16 text-white sm:p-4 sm:pt-24">
-            <div className="flex min-w-0 items-center gap-1.5">
-              {shop.storefront_image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={shop.storefront_image_url} alt="" className="h-7 w-7 shrink-0 rounded-full border border-white/60 object-cover sm:h-9 sm:w-9" />
-              ) : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-[#0B192C] sm:h-9 sm:w-9">{shop.name.slice(0, 1)}</span>}
-              <Link href={`/shop/${shop.slug}`} className="truncate text-[11px] font-bold hover:underline sm:text-sm">{shop.name}</Link>
-            </div>
-            <p className="mt-1 flex items-start gap-1 text-[9px] leading-3 text-white/85 sm:text-[11px] sm:leading-4">
-              <MapPin aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
-              <span>{shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
-            </p>
-            <p className="mt-1 text-xs font-bold text-amber-300 sm:text-sm">
-              KES {Number(product.retail_price).toLocaleString()}
-            </p>
-            <div className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-2">
-              <BuyNowButton productId={product.id} compact />
-              <Link
-                href={`/shop/${shop.slug}`}
-                className="flex min-w-0 items-center justify-center border border-white/60 px-1 py-1.5 text-center text-[9px] font-semibold text-white backdrop-blur transition hover:bg-white/10 sm:px-2 sm:py-2 sm:text-[11px]"
-              >
-                Visit Stall
-              </Link>
-              <Link
-                href={`/map?shopId=${encodeURIComponent(shop.id)}&directions=1`}
-                className="flex min-w-0 items-center justify-center border border-white/60 px-1 py-1.5 text-center text-[9px] font-semibold text-white sm:px-2 sm:py-2 sm:text-[11px]"
-              >
-                Get Location
-              </Link>
-            </div>
-          </div>
+    <article className="relative h-[calc(100dvh-4rem)] w-full snap-start snap-always overflow-hidden bg-black">
+      <video
+        ref={videoRef}
+        src={product.verification_video_url}
+        poster={images[0]}
+        className="absolute inset-0 h-[calc(100dvh-4rem)] w-full bg-black object-cover"
+        autoPlay
+        muted={muted}
+        loop
+        playsInline
+        preload="metadata"
+        aria-label={`${product.title} at ${shop.name}`}
+        onClick={() => setMuted((current) => !current)}
+      />
+      <div className="absolute bottom-4 left-3 right-16 z-20 rounded-lg bg-gradient-to-t from-black/90 via-black/55 to-transparent p-2 pb-2.5 text-white sm:bottom-6 sm:left-6 sm:right-24 sm:p-4">
+        <Link href={`/shop/${shop.slug}`} className="block truncate text-xs font-bold hover:underline sm:text-sm">
+          {shop.name}
+        </Link>
+        <p className="mt-1 flex items-center gap-1 truncate text-[9px] leading-3 text-white/85 sm:text-[11px] sm:leading-4">
+          <MapPin aria-hidden="true" className="h-3 w-3 shrink-0" />
+          <span className="truncate">{shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
+        </p>
+        <p className="mt-1 text-xs font-bold text-amber-300 sm:text-sm">
+          KES {Number(product.retail_price).toLocaleString()}
+        </p>
+        <div className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
+          <BuyNowButton productId={product.id} compact />
+          <Link
+            href={`/shop/${shop.slug}`}
+            className="flex min-w-0 items-center justify-center border border-white/60 px-1 py-1.5 text-center text-[9px] font-semibold text-white backdrop-blur transition hover:bg-white/10 sm:px-2 sm:py-2 sm:text-[11px]"
+          >
+            Visit Stall
+          </Link>
+          <Link
+            href={`/map?shopId=${encodeURIComponent(shop.id)}&directions=1`}
+            className="flex min-w-0 items-center justify-center border border-white/60 px-1 py-1.5 text-center text-[9px] font-semibold text-white sm:px-2 sm:py-2 sm:text-[11px]"
+          >
+            Get Location
+          </Link>
         </div>
-        <div className="flex max-h-full min-w-0 flex-1 flex-col items-center justify-center gap-2 sm:gap-4">
-          <FollowShopButton shopId={shop.id} shopSlug={shop.slug} iconOnly />
-          <EngagementButtons
-            productId={product.id}
-            productTitle={product.title}
-            category={product.category}
-            compact
-            vertical
-          />
-          {whatsAppUrl && (
-            <a
-              href={whatsAppUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="WhatsApp shop"
-              title="WhatsApp"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-white shadow backdrop-blur hover:bg-emerald-800 sm:h-10 sm:w-10"
-            >
-              <MessageCircle aria-hidden="true" className="h-5 w-5" />
-            </a>
-          )}
-        </div>
+      </div>
+      <div className="absolute right-3 bottom-28 z-20 flex flex-col items-center gap-3">
+        <FollowShopButton shopId={shop.id} shopSlug={shop.slug} iconOnly />
+        <EngagementButtons
+          productId={product.id}
+          productTitle={product.title}
+          category={product.category}
+          compact
+          vertical
+        />
+        {whatsAppUrl && (
+          <a
+            href={whatsAppUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="WhatsApp shop"
+            title="WhatsApp"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-white shadow backdrop-blur hover:bg-emerald-800"
+          >
+            <MessageCircle aria-hidden="true" className="h-5 w-5" />
+          </a>
+        )}
       </div>
     </article>
   );

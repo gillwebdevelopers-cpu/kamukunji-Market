@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { MapPin, Store } from "lucide-react";
+import { MapPin, MessageCircle, Store } from "lucide-react";
 import ReviewSection from "@/components/ReviewSection";
 import AddToCartButton from "@/components/AddToCartButton";
 import EngagementButtons from "@/components/EngagementButtons";
 import { supabase } from "@/lib/supabase";
+import { getKenyaWhatsAppUrl } from "@/lib/whatsapp";
 
 type Product = {
   id: string;
@@ -30,6 +31,8 @@ type Shop = {
   building_name: string;
   floor_number: string;
   stall_number: string;
+  owner_id: string;
+  whatsapp_number: string | null;
   map_latitude: number | null;
   map_longitude: number | null;
 };
@@ -60,7 +63,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
 
       const { data: shopData, error: shopError } = await supabase
         .from("shops")
-        .select("id,name,slug,street,building_name,floor_number,stall_number,map_latitude,map_longitude")
+        .select("id,name,slug,street,building_name,floor_number,stall_number,owner_id,whatsapp_number,map_latitude,map_longitude")
         .eq("id", productData.shop_id)
         .maybeSingle();
       if (shopError) throw shopError;
@@ -113,6 +116,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
     && Number(product.retail_price) > 0
     && Number(product.wholesale_price) > 0
     && product.images.length > 0;
+  const whatsAppUrl = getKenyaWhatsAppUrl(shop.whatsapp_number);
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-7 sm:py-12">
@@ -201,6 +205,26 @@ export default function ProductDetail({ productId }: { productId: string }) {
                 className="flex items-center justify-center border border-[#0B192C] px-4 py-3 text-sm font-semibold text-[#0B192C] hover:bg-slate-50"
               >
                 View Cart
+              </Link>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {whatsAppUrl && (
+                <a
+                  href={whatsAppUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-800"
+                >
+                  <MessageCircle aria-hidden="true" className="h-4 w-4" />
+                  WhatsApp Seller
+                </a>
+              )}
+              <Link
+                href={`/chat?to=${encodeURIComponent(shop.owner_id)}`}
+                className="flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-3 text-sm font-bold text-[#0B192C] hover:bg-amber-400"
+              >
+                <MessageCircle aria-hidden="true" className="h-4 w-4" />
+                In-App Chat with Seller
               </Link>
             </div>
             <div className="mt-4">

@@ -221,6 +221,7 @@ function KamukunjiLogo() {
 function NavbarContent() {
   const pathname = usePathname();
   const router = useRouter();
+  const isFyp = pathname === "/fyp";
   const { searchQuery, setSearchQuery, filtersOpen, setFiltersOpen } = useMarketplaceUI();
   const [account, setAccount] = useState<AccountState | null>(null);
   const [accountError, setAccountError] = useState("");
@@ -314,11 +315,20 @@ function NavbarContent() {
 
   return (
     <>
-      {pathname !== "/fyp" && (
-        <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0B192C] px-4 text-white shadow-md sm:px-7">
-          <div className="mx-auto grid min-h-[5rem] max-w-7xl grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 py-3 lg:grid-cols-[auto_minmax(18rem,1fr)_auto_auto] lg:gap-5">
+      <header
+        className={`${
+          isFyp
+            ? "fixed inset-x-0 top-0 z-40 border-b border-white/15 bg-[#0B192C]/80 backdrop-blur"
+            : "sticky top-0 z-40 border-b border-slate-800 bg-[#0B192C] shadow-md"
+        } px-4 text-white sm:px-7`}
+      >
+          <div className={`mx-auto max-w-7xl items-center ${
+            isFyp
+              ? "flex h-16 justify-between"
+              : "grid min-h-[5rem] grid-cols-[1fr_auto] gap-x-3 gap-y-3 py-3 lg:grid-cols-[auto_minmax(18rem,1fr)_auto_auto] lg:gap-5"
+          }`}>
             <KamukunjiLogo />
-            <form
+            {!isFyp && <form
               onSubmit={submitSearch}
               role="search"
               className="order-3 col-span-2 flex min-w-0 gap-2 lg:order-2 lg:col-span-1"
@@ -352,8 +362,8 @@ function NavbarContent() {
                 <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
                 Filters
               </button>
-            </form>
-            <div className="order-2 flex items-center gap-2 justify-self-end lg:order-3">
+            </form>}
+            <div className={`${isFyp ? "flex items-center gap-2" : "order-2 flex items-center gap-2 justify-self-end lg:order-3"}`}>
               <Link
                 href="/chat"
                 aria-label="Open messages"
@@ -386,8 +396,7 @@ function NavbarContent() {
               </div>
             </div>
           </div>
-        </header>
-      )}
+      </header>
 
       {stallDrawerOpen && (
         <div className="fixed inset-0 z-[60]">
