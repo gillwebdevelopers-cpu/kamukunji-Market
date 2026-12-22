@@ -48,7 +48,7 @@ export default function ProductUploadForm() {
         .eq("id", authData.session.user.id)
         .maybeSingle();
       if (profileError) throw profileError;
-      if (profile?.role !== "buyer_seller") {
+      if (profile?.role !== "buyer_seller" && profile?.role !== "super_admin") {
         router.replace("/dashboard");
         return;
       }

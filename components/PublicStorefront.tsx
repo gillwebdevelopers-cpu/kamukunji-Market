@@ -89,20 +89,23 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       setShop(data as Shop);
       const { data: authData, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
-      setIsOwner(authData.session?.user?.id === data.owner_id);
+      const ownerView = authData.session?.user?.id === data.owner_id;
+      setIsOwner(ownerView);
 
+      const productsQuery = supabase
+        .from("products")
+        .select(
+          "id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,verification_video_url,is_fyp_post,verification_status,in_stock",
+        )
+        .eq("shop_id", data.id)
+        .order("created_at", { ascending: false });
       const [
         { data: productData, error: productError },
         { data: ratingData, error: ratingError },
       ] = await Promise.all([
-        supabase
-          .from("products")
-          .select(
-            "id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,verification_video_url,is_fyp_post,verification_status,in_stock",
-          )
-          .eq("shop_id", data.id)
-          .eq("verification_status", "approved")
-          .order("created_at", { ascending: false }),
+        ownerView
+          ? productsQuery
+          : productsQuery.eq("verification_status", "approved"),
         supabase
           .from("shop_rating_summaries")
           .select("average_rating,review_count")
@@ -111,16 +114,16 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       ]);
       if (productError) throw productError;
       if (ratingError) throw ratingError;
-      const approvedProducts = (productData ?? []) as Product[];
-      const { data: productRatingData, error: productRatingError } = approvedProducts.length
+      const visibleProducts = (productData ?? []) as Product[];
+      const { data: productRatingData, error: productRatingError } = visibleProducts.length
         ? await supabase
           .from("product_rating_summaries")
           .select("target_id,average_rating,review_count")
-          .in("target_id", approvedProducts.map((product) => product.id))
+          .in("target_id", visibleProducts.map((product) => product.id))
         : { data: [], error: null };
       if (productRatingError) throw productRatingError;
       if (!active) return;
-      setProducts(approvedProducts);
+      setProducts(visibleProducts);
       setProductRatings(Object.fromEntries(
         ((productRatingData ?? []) as ProductRatingRow[]).map((row) => [
           row.target_id,
@@ -160,7 +163,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
               setProducts((current) => current.filter((product) => product.id !== payload.old.id));
             } else {
               const nextProduct = payload.new as Product;
-              if (nextProduct.verification_status !== "approved") {
+              if (!ownerView && nextProduct.verification_status !== "approved") {
                 setProducts((current) => current.filter((product) => product.id !== nextProduct.id));
                 return;
               }
@@ -220,10 +223,14 @@ export default function PublicStorefront({ slug }: { slug: string }) {
   const background = isColor(shop.theme_config?.backgroundColor, "#F8FAFC");
   const textColor = isColor(shop.theme_config?.textColor, "#0B192C");
   const whatsAppUrl = getKenyaWhatsAppUrl(shop.whatsapp_number);
-  const videoProduct = products.find(
+  const fypVideoProduct = products.find(
     (product) => product.is_fyp_post && Boolean(product.verification_video_url),
   );
-  const featureProduct = videoProduct ?? products[0];
+  const featureProduct = fypVideoProduct
+    ?? products.find((product) => Boolean(product.verification_video_url))
+    ?? products[0];
+  const featureVideoUrl = fypVideoProduct?.verification_video_url
+    ?? featureProduct?.verification_video_url;
   const categories = [...new Set(products.map((product) => product.category))].slice(0, 5);
   const locationHref = `/map?shopId=${encodeURIComponent(shop.id)}&directions=1`;
   const banner = shop.hero_banner_url;
@@ -308,17 +315,17 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           <div className="relative z-10 flex items-center justify-center p-2 sm:p-5 md:p-8">
             {featureProduct ? (
               <article className="relative aspect-[9/16] w-full max-w-[330px] overflow-hidden rounded-lg bg-black shadow-2xl ring-1 ring-white/30">
-                {videoProduct?.verification_video_url ? (
+                {featureVideoUrl ? (
                   <video
-                    src={videoProduct.verification_video_url}
-                    poster={videoProduct.images?.[0] ?? undefined}
+                    src={featureVideoUrl}
+                    poster={featureProduct.images?.[0] ?? undefined}
                     className="absolute inset-0 h-full w-full object-cover"
                     autoPlay
                     muted
                     loop
                     playsInline
                     preload="metadata"
-                    aria-label={`${videoProduct.title} at ${shop.name}`}
+                    aria-label={`${featureProduct.title} at ${shop.name}`}
                   />
                 ) : featureProduct.images?.[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -328,7 +335,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                 )}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/65 to-transparent p-2 pt-12 text-white sm:p-4 sm:pt-16">
                   <span className="text-[9px] font-bold uppercase tracking-wider text-amber-300 sm:text-xs">
-                    {videoProduct ? "For You" : "Featured product"}
+                    {fypVideoProduct ? "For You" : "Product preview"}
                   </span>
                   <h2 className="mt-1 line-clamp-2 text-xs font-bold sm:text-base">{featureProduct.title}</h2>
                   <p className="mt-1 text-[10px] font-bold text-amber-300 sm:text-sm">
@@ -337,8 +344,8 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                   <Link href={`/product/${featureProduct.id}`} className="mt-2 block rounded bg-white px-2 py-1.5 text-center text-[10px] font-bold text-slate-900 sm:text-xs">
                     View product
                   </Link>
-                  {videoProduct && (
-                    <Link href={`/fyp?videoId=${videoProduct.id}`} className="mt-1 block text-center text-[9px] font-semibold text-white underline sm:text-xs">
+                  {fypVideoProduct && (
+                    <Link href={`/fyp?videoId=${fypVideoProduct.id}`} className="mt-1 block text-center text-[9px] font-semibold text-white underline sm:text-xs">
                       Watch in FYP
                     </Link>
                   )}
@@ -375,7 +382,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
               This shop hasn’t added approved products yet.
             </p>
           ) : (
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
               {products.map((product) => {
                 const productRating = productRatings[product.id];
                 return (

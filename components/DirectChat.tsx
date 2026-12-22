@@ -30,6 +30,7 @@ export default function DirectChat() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [suggestionError, setSuggestionError] = useState("");
 
   const loadMessages = useCallback(async (currentUserId: string) => {
     const { data: messageData, error: messageError } = await supabase.from("direct_messages")
@@ -43,12 +44,9 @@ export default function DirectChat() {
       message.sender_id === currentUserId ? message.recipient_id : message.sender_id,
     ))];
     const { data: mutualData, error: mutualError } = await supabase.rpc("get_mutual_shop_follow_contacts");
-    if (mutualError) throw mutualError;
-    const mutualContacts = (mutualData ?? []) as Contact[];
+    const mutualContacts = mutualError ? [] : (mutualData ?? []) as Contact[];
+    setSuggestionError(mutualError?.message ?? "");
     setSuggestedContacts(mutualContacts);
-    for (const contact of mutualContacts) {
-      if (!contactIds.includes(contact.id)) contactIds.push(contact.id);
-    }
     if (requestedContact && requestedContact !== currentUserId && !contactIds.includes(requestedContact)) {
       contactIds.push(requestedContact);
     }
@@ -64,6 +62,7 @@ export default function DirectChat() {
       ...mutualContacts.filter((contact) => !profileRows.some((profile) => profile.id === contact.id)),
     ]);
     setMessages(rows);
+    setError("");
     setActiveContact((current) =>
       (requestedContact && contactIds.includes(requestedContact))
         ? requestedContact
@@ -75,7 +74,7 @@ export default function DirectChat() {
         .update({ read_at: new Date().toISOString() })
         .eq("recipient_id", currentUserId)
         .in("id", unread.map((message) => message.id));
-      if (readError) throw readError;
+      if (readError) setError(`Could not mark messages as read: ${readError.message}`);
     }
   }, [requestedContact]);
 
@@ -168,6 +167,11 @@ export default function DirectChat() {
             ))}
           </div>
         </section>
+      )}
+      {suggestionError && (
+        <p role="status" className="mx-auto mb-4 max-w-6xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          Mutual Follow suggestions are unavailable: {suggestionError}
+        </p>
       )}
       <section className="mx-auto grid min-h-[65vh] max-w-6xl overflow-hidden border border-slate-200 bg-white md:grid-cols-[17rem_1fr]">
         <aside className="border-b border-slate-200 bg-slate-50 p-4 md:border-b-0 md:border-r">

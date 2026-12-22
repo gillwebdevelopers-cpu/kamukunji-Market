@@ -220,52 +220,110 @@ function ShopDirectoryCard({
 }) {
   const categoriesForShop = [...new Set(products.map((product) => product.category))].slice(0, 5);
   const whatsAppUrl = getKenyaWhatsAppUrl(shop.whatsapp_number);
+  const backgroundColor = shop.theme_config?.backgroundColor
+    && /^#[\da-f]{6}$/i.test(shop.theme_config.backgroundColor)
+    ? shop.theme_config.backgroundColor
+    : "#0B192C";
+  const textColor = shop.theme_config?.textColor
+    && /^#[\da-f]{6}$/i.test(shop.theme_config.textColor)
+    ? shop.theme_config.textColor
+    : "#FFFFFF";
+  const previewProducts = products.slice(0, 3);
   return (
-    <article className="overflow-hidden border border-slate-200 bg-white shadow-sm">
-      {shop.storefront_image_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={shop.storefront_image_url} alt={`${shop.name} storefront`} className="aspect-[4/3] w-full object-cover" />
-      ) : (
-        <div className="flex aspect-[4/3] items-center justify-center bg-[#0B192C] text-xs font-semibold text-amber-300">
-          Kamukunji Market storefront
-        </div>
-      )}
-      <div className="p-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Link href={`/shop/${shop.slug}`} onClick={() => recordMarketInterest("clickedShops", shop.slug)} className="text-lg font-bold text-[#0B192C] hover:underline">
-              {shop.name}
-            </Link>
-            <p className="mt-1 text-sm text-slate-600">{(shop?.slogan ?? "") || "Quality goods from Kamukunji Market."}</p>
-          </div>
-          {shop.is_verified && <BadgeCheck aria-label="Verified shop" className="h-5 w-5 shrink-0 text-emerald-700" />}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {shop.is_verified && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">Verified</span>}
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${shop.is_physically_open ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
-            {shop.is_physically_open ? "Open" : "Closed"}
+    <article className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div
+        className="relative flex min-h-56 w-full min-w-0 flex-col justify-end overflow-hidden bg-cover bg-center p-3 sm:min-h-64 sm:p-4"
+        style={{
+          backgroundColor,
+          backgroundImage: shop.hero_banner_url || shop.storefront_image_url
+            ? `linear-gradient(180deg,rgba(11,25,44,.12),rgba(11,25,44,.86)),url("${shop.hero_banner_url || shop.storefront_image_url}")`
+            : undefined,
+        }}
+      >
+        {shop.is_sponsored && (
+          <span className="absolute left-3 top-3 rounded bg-[#F59E0B] px-2 py-1 text-[9px] font-black uppercase tracking-wide text-[#0B192C]">
+            Sponsored
           </span>
+        )}
+        <div
+          className="relative w-full min-w-0 max-w-full rounded-lg border border-white/25 p-3 shadow-lg backdrop-blur-sm sm:p-4"
+          style={{ backgroundColor: `${backgroundColor}dd`, color: textColor }}
+        >
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            {shop.logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shop.logo_url} alt="" className="h-11 w-11 shrink-0 rounded-full border-2 border-[#F59E0B] object-cover sm:h-14 sm:w-14" />
+            ) : (
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#F59E0B] bg-[#0B192C] text-base font-black text-[#F59E0B] sm:h-14 sm:w-14">
+                {shop.name.slice(0, 1).toLocaleUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <Link
+                href={`/shop/${shop.slug}`}
+                onClick={() => recordMarketInterest("clickedShops", shop.slug)}
+                className="block truncate text-sm font-black hover:underline sm:text-lg"
+              >
+                {shop.name}
+              </Link>
+              <div className="mt-1 flex flex-wrap items-center gap-1 text-[9px] font-bold sm:gap-1.5 sm:text-[10px]">
+                {shop.is_verified && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-100 px-2 py-0.5 text-blue-900">
+                    <BadgeCheck aria-hidden="true" className="h-3 w-3" /> Verified
+                  </span>
+                )}
+                <span className={`rounded-full px-2 py-0.5 ${shop.is_physically_open ? "bg-emerald-500 text-white" : "bg-slate-500 text-white"}`}>
+                  {shop.is_physically_open ? "Open" : "Closed"}
+                </span>
+              </div>
+            </div>
+          </div>
+          <p className="mt-2 flex min-w-0 items-start gap-1 text-[10px] font-semibold leading-4 sm:text-xs">
+            <MapPin aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <span className="min-w-0 break-words">{getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
+          </p>
+          <p className="mt-1 line-clamp-2 text-[10px] opacity-90 sm:text-xs">
+            {shop.slogan || "Quality goods from Kamukunji Market."}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {categoriesForShop.length ? categoriesForShop.map((category) => (
+              <Link
+                key={category}
+                href={`/?q=${encodeURIComponent(category)}`}
+                className="max-w-full truncate rounded-full border border-[#F59E0B]/70 bg-[#F59E0B] px-2 py-1 text-[9px] font-bold text-[#0B192C] hover:bg-amber-300 sm:text-[10px]"
+              >
+                {category}
+              </Link>
+            )) : <span className="text-[10px] opacity-80">Products coming soon</span>}
+          </div>
         </div>
-        <p className="mt-3 flex items-center gap-1 text-sm font-semibold text-slate-700">
+      </div>
+      <div className="w-full min-w-0 max-w-full p-3">
+        <div className="flex items-center gap-1 text-xs font-semibold text-slate-700">
           <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
           {rating ? `${rating.average.toFixed(1)} (${rating.count})` : "No ratings yet"}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {categoriesForShop.length ? categoriesForShop.map((category) => (
-            <Link key={category} href={`/?q=${encodeURIComponent(category)}`} className="border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100">
-              {category}
-            </Link>
-          )) : <span className="text-xs text-slate-500">Products coming soon</span>}
         </div>
-        <p className="mt-4 flex items-center gap-1.5 text-xs text-slate-600">
-          <MapPin aria-hidden="true" className="h-4 w-4 text-amber-700" />
-          {getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {previewProducts.length > 0 && (
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {previewProducts.map((product) => (
+              <Link key={product.id} href={`/product/${product.id}`} className="min-w-0 overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+                {product.images?.[0] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={product.images[0]} alt={product.title} className="aspect-square w-full object-cover" />
+                ) : (
+                  <span className="flex aspect-square items-center justify-center bg-slate-100 text-[9px] text-slate-500">No photo</span>
+                )}
+                <span className="block truncate px-1.5 pt-1 text-[9px] font-semibold text-slate-700">{product.title}</span>
+                <span className="block truncate px-1.5 pb-1 text-[9px] font-bold text-emerald-800">KES {Number(product.retail_price).toLocaleString()}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+        <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
-          <Link href={`/shop/${shop.slug}`} className="text-sm font-semibold text-[#0B192C] hover:underline">Visit stall</Link>
+          <Link href={`/shop/${shop.slug}`} className="text-xs font-semibold text-[#0B192C] hover:underline">Visit stall</Link>
           {whatsAppUrl && (
-            <a href={whatsAppUrl} target="_blank" rel="noreferrer" className="border border-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
+            <a href={whatsAppUrl} target="_blank" rel="noreferrer" className="rounded border border-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
               WhatsApp
             </a>
           )}

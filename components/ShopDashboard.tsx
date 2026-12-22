@@ -399,13 +399,13 @@ export default function ShopDashboard() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f5ef] px-5 py-10">
-      <div className="mx-auto max-w-5xl">
+    <main className="min-h-screen w-full min-w-0 max-w-full overflow-x-hidden bg-[#f7f5ef] px-3 py-10 sm:px-5">
+      <div className="mx-auto w-full min-w-0 max-w-5xl">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="text-sm font-bold tracking-wide text-[#176b45]">
             KAMUKUNJI MARKET
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             {shop && (
               <Link
                 href={`/shop/${shop.slug}`}
@@ -457,8 +457,8 @@ export default function ShopDashboard() {
             ))}
           </div>
           {activeTab === "store" && <>
-          <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-            <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
+          <div className="mt-8 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+            <section className="w-full min-w-0 max-w-full rounded-lg border border-[#e9e4d8] bg-white p-4 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-sm text-[#68716a]">Your storefront</p>
@@ -510,7 +510,7 @@ export default function ShopDashboard() {
               )}
             </section>
 
-            <section className="rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm">
+            <section className="w-full min-w-0 max-w-full rounded-lg border border-[#e9e4d8] bg-white p-4 shadow-sm sm:p-7">
               <h2 className="text-xl font-semibold text-[#20251f]">Storefront controls</h2>
               <p className="mt-1 text-sm leading-6 text-[#68716a]">
                 Your availability and color changes are published to the public shop.
@@ -634,7 +634,7 @@ export default function ShopDashboard() {
               </div>
             </section>
           </div>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-6 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-2">
             <ShopMapPinSettings
               shopId={shop.id}
               initialLatitude={shop.map_latitude}
@@ -649,7 +649,9 @@ export default function ShopDashboard() {
               }
             />
           </div>
-          <ProductManager shopId={shop.id} />
+          <div className="w-full min-w-0 max-w-full">
+            <ProductManager shopId={shop.id} />
+          </div>
           </>}
           {activeTab === "admin" && (
             <SellerAdminPanel

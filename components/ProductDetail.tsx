@@ -73,7 +73,6 @@ export default function ProductDetail({ productId }: { productId: string }) {
             .from("products")
             .select("id,shop_id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,description,specifications,verification_video_url,verification_status,in_stock")
             .eq("id", productId)
-            .eq("verification_status", "approved")
             .maybeSingle(),
         ]);
       if (authError) throw authError;

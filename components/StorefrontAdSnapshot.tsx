@@ -34,7 +34,7 @@ export default function StorefrontAdSnapshot({
 }: StorefrontAdSnapshotProps) {
   return (
     <div
-      className="relative flex min-h-64 flex-col justify-end overflow-hidden bg-[#0B192C] bg-cover bg-center p-4 text-left sm:min-h-72"
+      className="relative flex min-h-64 w-full min-w-0 max-w-full flex-col justify-end overflow-hidden bg-[#0B192C] bg-cover bg-center p-4 text-left sm:min-h-72"
       style={{
         backgroundColor,
         backgroundImage: heroBannerUrl
@@ -45,7 +45,7 @@ export default function StorefrontAdSnapshot({
       <span className="absolute left-3 top-3 bg-[#F59E0B] px-2 py-1 text-[10px] font-black uppercase tracking-wide text-[#0B192C]">
         Sponsored
       </span>
-      <div className="relative rounded-lg border border-white/25 p-3 shadow-lg backdrop-blur-sm" style={{ backgroundColor: `${backgroundColor}dd`, color: textColor }}>
+      <div className="relative w-full min-w-0 max-w-full rounded-lg border border-white/25 p-3 shadow-lg backdrop-blur-sm" style={{ backgroundColor: `${backgroundColor}dd`, color: textColor }}>
         <div className="flex items-center gap-3">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

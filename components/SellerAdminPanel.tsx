@@ -253,8 +253,8 @@ export default function SellerAdminPanel({
   }
 
   return (
-    <div className="mt-6 space-y-6">
-      <section className="border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <div className="mt-6 w-full min-w-0 max-w-full space-y-6">
+      <section className="w-full min-w-0 max-w-full border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">CPC storefront ads</p>
           <h2 className="mt-1 text-xl font-bold text-[#0B192C]">Promote your stall</h2>
@@ -271,8 +271,8 @@ export default function SellerAdminPanel({
             ).toLocaleString()} spend today of KES {Number(ad.daily_budget_kes).toLocaleString()}
           </p>
         ))}
-        <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.85fr]">
-          <div className="space-y-3">
+        <div className="mt-5 grid w-full min-w-0 max-w-full gap-5 lg:grid-cols-[1fr_0.85fr]">
+          <div className="w-full min-w-0 max-w-full space-y-3">
             <label className="block text-sm font-medium">Headline<input value={headline} maxLength={120} onChange={(event) => setHeadline(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" /></label>
             <label className="block text-sm font-medium">Category<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 w-full border border-slate-300 bg-white px-3 py-2">{adCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -285,9 +285,9 @@ export default function SellerAdminPanel({
               {ads.filter((ad) => ad.id === selectedAd).map((ad) => <button key={ad.id} type="button" disabled={busy} onClick={() => void toggleAd(ad)} className="border border-amber-600 px-4 py-2.5 text-sm font-semibold text-amber-900">{ad.is_active ? "Pause ad" : "Activate ad"}</button>)}
             </div>
           </div>
-          <aside className="border border-amber-200 bg-amber-50 p-4">
+          <aside className="w-full min-w-0 max-w-full border border-amber-200 bg-amber-50 p-3 sm:p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-amber-900">Live ad preview</p>
-            <div className="mt-3 overflow-hidden rounded-lg border border-amber-200">
+            <div className="mt-3 w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-amber-200">
               <StorefrontAdSnapshot
                 name={shop.name}
                 slug={shop.slug}
@@ -309,7 +309,7 @@ export default function SellerAdminPanel({
         </div>
       </section>
 
-      <section className="border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+      <section className="w-full min-w-0 max-w-full border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Parcel delivery &amp; order tracking</p>
           <h2 className="mt-1 text-xl font-bold text-[#0B192C]">Seller dispatch desk</h2>
@@ -319,7 +319,7 @@ export default function SellerAdminPanel({
           {shipments.map((shipment) => {
             const nextTown = shipment.transit_towns.find((town) => !shipment.reached_towns.includes(town));
             return (
-              <article key={shipment.id} className="border border-slate-200 p-4">
+              <article key={shipment.id} className="w-full min-w-0 max-w-full overflow-hidden border border-slate-200 p-3 sm:p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-[#0B192C]">Order {shipment.order_id.slice(0, 8)}</p>
@@ -362,7 +362,7 @@ export default function SellerAdminPanel({
               </article>
             );
           })}
-          {shipments.length === 0 && <p className="border border-dashed border-slate-300 p-4 text-sm text-slate-500">No marketplace orders require dispatch yet.</p>}
+          {shipments.length === 0 && <p className="w-full min-w-0 max-w-full border border-dashed border-slate-300 p-4 text-sm text-slate-500">No marketplace orders require dispatch yet.</p>}
         </div>
       </section>
     </div>
