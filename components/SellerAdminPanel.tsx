@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import StorefrontAdSnapshot from "@/components/StorefrontAdSnapshot";
 
 const adCategories = [
   "Utensils & Kitchenware",
@@ -70,11 +71,25 @@ type OrderRow = {
 };
 
 export default function SellerAdminPanel({
-  shopId,
-  storefrontImageUrl,
+  shop,
+  storefront,
 }: {
-  shopId: string;
-  storefrontImageUrl: string;
+  shop: {
+    id: string;
+    name: string;
+    slug: string;
+    building_name: string;
+    floor_number: string;
+    stall_number: string;
+    is_physically_open: boolean;
+    is_verified: boolean;
+  };
+  storefront: {
+    backgroundColor: string;
+    textColor: string;
+    heroBannerUrl: string;
+    logoUrl: string;
+  };
 }) {
   const [ads, setAds] = useState<StoreAd[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
@@ -93,10 +108,10 @@ export default function SellerAdminPanel({
     async function loadPanel() {
       const { data: adData, error: adError } = await supabase.from("store_ads")
         .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,is_active,daily_spend_kes,spend_day,click_count")
-        .eq("shop_id", shopId).order("created_at", { ascending: false });
+        .eq("shop_id", shop.id).order("created_at", { ascending: false });
       if (adError) throw adError;
       const { data: itemData, error: itemError } = await supabase.from("marketplace_order_items")
-        .select("order_id,product_id,quantity,unit_price_kes,transport_price_kes").eq("shop_id", shopId);
+        .select("order_id,product_id,quantity,unit_price_kes,transport_price_kes").eq("shop_id", shop.id);
       if (itemError) throw itemError;
       const orderIds = [...new Set((itemData ?? []).map((item) => item.order_id))];
       let orderData: OrderRow[] = [];
@@ -109,7 +124,7 @@ export default function SellerAdminPanel({
               .in("id", orderIds).order("created_at", { ascending: false }),
             supabase.from("order_shipments")
               .select("id,order_id,carrier,stage,transit_towns,reached_towns,updated_at")
-              .eq("shop_id", shopId).in("order_id", orderIds),
+              .eq("shop_id", shop.id).in("order_id", orderIds),
           ]);
         if (ordersError) throw ordersError;
         if (shipmentsError) throw shipmentsError;
@@ -152,7 +167,7 @@ export default function SellerAdminPanel({
       if (active) setError(loadError instanceof Error ? loadError.message : "Could not load ads and delivery tasks.");
     });
     return () => { active = false; };
-  }, [shopId]);
+  }, [shop.id]);
 
   function selectAd(ad: StoreAd) {
     setSelectedAd(ad.id);
@@ -183,7 +198,7 @@ export default function SellerAdminPanel({
     setError("");
     setNotice("");
     const values = {
-      shop_id: shopId,
+      shop_id: shop.id,
       headline: headline.trim(),
       category,
       max_cpc_kes: cpc,
@@ -272,12 +287,23 @@ export default function SellerAdminPanel({
           </div>
           <aside className="border border-amber-200 bg-amber-50 p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-amber-900">Live ad preview</p>
-            {storefrontImageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={storefrontImageUrl} alt="Your storefront ad preview" className="mt-3 h-40 w-full object-cover" />
-            ) : <div className="mt-3 flex h-40 items-center justify-center bg-[#0B192C] text-sm text-amber-200">Add a storefront photo in the Store tab</div>}
-            <p className="mt-3 text-lg font-bold text-[#0B192C]">{headline || "Your ad headline"}</p>
-            <span className="mt-2 inline-block border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900">{category}</span>
+            <div className="mt-3 overflow-hidden rounded-lg border border-amber-200">
+              <StorefrontAdSnapshot
+                name={shop.name}
+                slug={shop.slug}
+                heroBannerUrl={storefront.heroBannerUrl || null}
+                logoUrl={storefront.logoUrl || null}
+                headline={headline}
+                categories={[category, ...keywords.split(",").map((keyword) => keyword.trim()).filter(Boolean).slice(0, 3)]}
+                backgroundColor={storefront.backgroundColor}
+                textColor={storefront.textColor}
+                verified={shop.is_verified}
+                open={shop.is_physically_open}
+                building={shop.building_name}
+                floor={shop.floor_number}
+                stall={shop.stall_number}
+              />
+            </div>
             <p className="mt-3 text-xs text-slate-600">Up to KES {maxCpc || "0"} per click · KES {dailyBudget || "0"} daily limit</p>
           </aside>
         </div>

@@ -22,6 +22,7 @@ type Shop = {
     textColor?: string;
   } | null;
   is_physically_open: boolean;
+  is_verified: boolean;
   subscription_expires_at: string | null;
   map_latitude: number | null;
   map_longitude: number | null;
@@ -182,7 +183,7 @@ export default function ShopDashboard() {
       const { data, error: shopError } = await supabase
         .from("shops")
         .select(
-      "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
+      "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
         )
         .eq("owner_id", authData.session.user.id)
         .limit(1)
@@ -301,7 +302,7 @@ export default function ShopDashboard() {
         .update({ theme_config: { backgroundColor, textColor, accentColor: textColor } })
         .eq("id", shop.id)
         .select(
-          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
+          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
         )
         .single();
 
@@ -325,7 +326,7 @@ export default function ShopDashboard() {
       .update({ is_physically_open: !shop.is_physically_open })
       .eq("id", shop.id)
       .select(
-        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
+        "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
       )
       .single();
 
@@ -369,7 +370,7 @@ export default function ShopDashboard() {
         })
         .eq("id", shop.id)
         .select(
-          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
+          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
         )
         .single();
       if (updateError) throw updateError;
@@ -651,7 +652,15 @@ export default function ShopDashboard() {
           <ProductManager shopId={shop.id} />
           </>}
           {activeTab === "admin" && (
-            <SellerAdminPanel shopId={shop.id} storefrontImageUrl={storefrontImageUrl} />
+            <SellerAdminPanel
+              shop={shop}
+              storefront={{
+                backgroundColor,
+                textColor,
+                heroBannerUrl,
+                logoUrl,
+              }}
+            />
           )}
           </>
         ) : role === "super_admin" ? (

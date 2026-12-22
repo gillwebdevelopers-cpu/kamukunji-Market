@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { useMarketplaceUI } from "@/components/MarketplaceUIProvider";
 import AddToCartButton from "@/components/AddToCartButton";
 import FollowShopButton from "@/components/FollowShopButton";
+import StorefrontAdSnapshot from "@/components/StorefrontAdSnapshot";
 import { getAdClickVisitorKey, recordMarketInterest } from "@/lib/interest";
 import { useMarketInterest } from "@/lib/useMarketInterest";
 import { getKenyaWhatsAppUrl } from "@/lib/whatsapp";
@@ -51,6 +52,9 @@ type Shop = {
   is_verified: boolean;
   is_sponsored: boolean;
   storefront_image_url: string | null;
+  hero_banner_url: string | null;
+  logo_url: string | null;
+  theme_config: { backgroundColor?: string; textColor?: string } | null;
   slogan: string | null;
   whatsapp_number: string | null;
 };
@@ -318,7 +322,7 @@ export default function MarketplaceExplorer({
         supabase
           .from("shops")
           .select(
-            "id,owner_id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,is_verified,is_sponsored,storefront_image_url,slogan,whatsapp_number",
+            "id,owner_id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,is_verified,is_sponsored,storefront_image_url,hero_banner_url,logo_url,theme_config,slogan,whatsapp_number",
           )
           .order("name"),
         supabase
@@ -795,28 +799,23 @@ export default function MarketplaceExplorer({
                       if (!shop) return null;
                       return (
                         <article key={ad.id} className="overflow-hidden border border-amber-300 bg-white shadow-sm">
-                          <button
-                            type="button"
-                            onClick={() => void visitSponsoredAd(ad, shop.slug)}
-                            className="relative block w-full bg-[#0B192C] text-left"
-                          >
-                            {shop.storefront_image_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={shop.storefront_image_url} alt={`${shop.name} storefront preview`} className="h-48 w-full object-cover" />
-                            ) : (
-                              <div className="flex h-48 items-center justify-center text-sm font-semibold text-amber-300">Storefront preview</div>
-                            )}
-                            <span className="absolute left-3 top-3 bg-[#F59E0B] px-2 py-1 text-[10px] font-black uppercase tracking-wide text-[#0B192C]">Sponsored</span>
-                          </button>
+                          <StorefrontAdSnapshot
+                            name={shop.name}
+                            slug={shop.slug}
+                            heroBannerUrl={shop.hero_banner_url}
+                            logoUrl={shop.logo_url}
+                            headline={ad.headline}
+                            categories={[ad.category, ...(ad.search_keywords ?? []).slice(0, 3)]}
+                            backgroundColor={shop.theme_config?.backgroundColor}
+                            textColor={shop.theme_config?.textColor}
+                            verified={shop.is_verified}
+                            open={shop.is_physically_open}
+                            building={getBuildingName(shop)}
+                            floor={shop.floor_number}
+                            stall={shop.stall_number}
+                          />
                           <div className="p-4">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">{shop.name}</p>
-                            <h3 className="mt-1 text-lg font-bold text-[#0B192C]">{ad.headline}</h3>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              {[ad.category, ...(ad.search_keywords ?? []).slice(0, 3)].map((category) => (
-                                <Link key={category} href={`/?q=${encodeURIComponent(category)}`} className="border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">{category}</Link>
-                              ))}
-                            </div>
-                            <button type="button" onClick={() => void visitSponsoredAd(ad, shop.slug)} className="mt-4 w-full bg-[#0B192C] px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">
+                            <button type="button" onClick={() => void visitSponsoredAd(ad, shop.slug)} className="w-full bg-[#0B192C] px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">
                               Visit storefront
                             </button>
                           </div>

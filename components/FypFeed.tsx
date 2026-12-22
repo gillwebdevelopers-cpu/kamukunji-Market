@@ -145,6 +145,14 @@ function VideoSlide({
           compact
           vertical
         />
+        <Link
+          href={`/chat?to=${encodeURIComponent(shop.owner_id)}`}
+          aria-label={`Chat with ${shop.name}`}
+          title="In-App Chat"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F59E0B] text-[#0B192C] shadow backdrop-blur hover:bg-amber-300"
+        >
+          <MessageCircle aria-hidden="true" className="h-5 w-5" />
+        </Link>
         {whatsAppUrl && (
           <a
             href={whatsAppUrl}

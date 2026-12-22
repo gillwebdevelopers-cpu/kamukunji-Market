@@ -24,6 +24,7 @@ export default function DirectChat() {
   const [userId, setUserId] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [suggestedContacts, setSuggestedContacts] = useState<Contact[]>([]);
   const [activeContact, setActiveContact] = useState("");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,13 @@ export default function DirectChat() {
     const contactIds = [...new Set(rows.map((message) =>
       message.sender_id === currentUserId ? message.recipient_id : message.sender_id,
     ))];
+    const { data: mutualData, error: mutualError } = await supabase.rpc("get_mutual_shop_follow_contacts");
+    if (mutualError) throw mutualError;
+    const mutualContacts = (mutualData ?? []) as Contact[];
+    setSuggestedContacts(mutualContacts);
+    for (const contact of mutualContacts) {
+      if (!contactIds.includes(contact.id)) contactIds.push(contact.id);
+    }
     if (requestedContact && requestedContact !== currentUserId && !contactIds.includes(requestedContact)) {
       contactIds.push(requestedContact);
     }
@@ -51,7 +59,10 @@ export default function DirectChat() {
       if (profileError) throw profileError;
       profileRows = (profileData ?? []) as Contact[];
     }
-    setContacts(profileRows);
+    setContacts([
+      ...profileRows,
+      ...mutualContacts.filter((contact) => !profileRows.some((profile) => profile.id === contact.id)),
+    ]);
     setMessages(rows);
     setActiveContact((current) =>
       (requestedContact && contactIds.includes(requestedContact))
@@ -140,6 +151,24 @@ export default function DirectChat() {
 
   return (
     <main className="min-h-[65vh] px-3 py-6 pb-24 sm:px-6">
+      {suggestedContacts.length > 0 && (
+        <section className="mx-auto mb-4 max-w-6xl rounded-lg border border-amber-200 bg-white p-4">
+          <h2 className="text-sm font-bold text-[#0B192C]">Suggested to Chat (Mutual Follows)</h2>
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            {suggestedContacts.map((contact) => (
+              <button
+                key={contact.id}
+                type="button"
+                onClick={() => setActiveContact(contact.id)}
+                className={`min-w-40 shrink-0 border px-3 py-2 text-left ${activeContact === contact.id ? "border-[#0B192C] bg-amber-50" : "border-slate-200 hover:border-amber-400"}`}
+              >
+                <span className="block truncate text-sm font-semibold text-[#0B192C]">{contact.full_name || "Kamukunji member"}</span>
+                <span className={`mt-1 inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${contact.role === "buyer" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900"}`}>{contact.role === "buyer" ? "Buyer" : "Seller"}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="mx-auto grid min-h-[65vh] max-w-6xl overflow-hidden border border-slate-200 bg-white md:grid-cols-[17rem_1fr]">
         <aside className="border-b border-slate-200 bg-slate-50 p-4 md:border-b-0 md:border-r">
           <h1 className="text-xl font-bold text-[#0B192C]">Messages</h1>

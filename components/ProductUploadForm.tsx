@@ -25,6 +25,7 @@ export default function ProductUploadForm() {
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const photoPreviewsRef = useRef<string[]>([]);
+  const [specifications, setSpecifications] = useState<Array<{ key: string; value: string }>>([]);
   const [video, setVideo] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -132,6 +133,11 @@ export default function ProductUploadForm() {
     const retailPrice = Number(formData.get("retail_price"));
     const wholesalePrice = Number(formData.get("wholesale_price"));
     const minimumOrderQuantity = Number(formData.get("minimum_order_quantity"));
+    const description = String(formData.get("description") ?? "").trim();
+    const specificationEntries = specifications
+      .map(({ key, value }) => [key.trim(), value.trim()] as const)
+      .filter(([key, value]) => key && value);
+    const specificationKeys = new Set<string>();
 
     try {
       if (!title || !Number.isFinite(retailPrice) || retailPrice <= 0) {
@@ -143,6 +149,14 @@ export default function ProductUploadForm() {
       if (!Number.isInteger(minimumOrderQuantity) || minimumOrderQuantity < 1) {
         throw new Error("Minimum order quantity must be at least one.");
       }
+      for (const [key] of specificationEntries) {
+        const normalizedKey = key.toLocaleLowerCase();
+        if (specificationKeys.has(normalizedKey)) {
+          throw new Error(`Specification "${key}" is listed more than once.`);
+        }
+        specificationKeys.add(normalizedKey);
+      }
+      const specificationValues = Object.fromEntries(specificationEntries);
 
       const imageUrls: string[] = [];
       for (const photo of photos) {
@@ -172,6 +186,8 @@ export default function ProductUploadForm() {
         retail_price: retailPrice,
         wholesale_price: wholesalePrice,
         minimum_order_quantity: minimumOrderQuantity,
+        description,
+        specifications: specificationValues,
         in_stock: true,
         images: imageUrls,
         image_urls: imageUrls,
@@ -198,44 +214,44 @@ export default function ProductUploadForm() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f5ef] px-5 py-10">
+    <main className="min-h-screen bg-slate-50 px-5 py-10">
       <div className="mx-auto max-w-3xl">
-        <Link href="/dashboard" className="text-sm font-bold tracking-wide text-[#176b45]">
+        <Link href="/dashboard" className="text-sm font-bold tracking-wide text-[#0B192C]">
           ← Back to dashboard
         </Link>
         <div className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-7 shadow-sm sm:p-10">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#c36c37]">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">
             {shop?.name ?? "Your shop"}
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#20251f]">
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#0B192C]">
             Add a new product
           </h1>
-          <p className="mt-2 text-sm leading-6 text-[#68716a]">
+          <p className="mt-2 text-sm leading-6 text-slate-600">
             Add clear gallery photos, then record a live camera video for verification.
           </p>
 
           {loading ? (
-            <p className="mt-8 text-sm text-[#68716a]">Checking your seller account…</p>
+            <p className="mt-8 text-sm text-slate-600">Checking your seller account…</p>
           ) : (
             <form onSubmit={submitProduct} className="mt-8 space-y-8">
               <section className="space-y-5">
-                <h2 className="text-lg font-semibold text-[#20251f]">Product details</h2>
-                <label className="block text-sm font-medium text-[#343c36]">
+                <h2 className="text-lg font-semibold text-[#0B192C]">Product details</h2>
+                <label className="block text-sm font-medium text-slate-700">
                   Title
                   <input
                     required
                     name="title"
                     maxLength={120}
-                    className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-[#F59E0B]"
                   />
                 </label>
-                <label className="block text-sm font-medium text-[#343c36]">
+                <label className="block text-sm font-medium text-slate-700">
                   Category
                   <select
                     name="category"
                     required
                     defaultValue=""
-                    className="mt-2 w-full rounded-lg border border-[#deded6] bg-white px-4 py-3 outline-none focus:border-[#176b45]"
+                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-[#F59E0B]"
                   >
                     <option value="" disabled>Select a category</option>
                     {categories.map((category) => (
@@ -249,7 +265,7 @@ export default function ProductUploadForm() {
                     ["wholesale_price", "Wholesale price (KES)", "0.01"],
                     ["minimum_order_quantity", "Minimum order quantity", "1"],
                   ].map(([name, label, min]) => (
-                    <label key={name} className="block text-sm font-medium text-[#343c36]">
+                    <label key={name} className="block text-sm font-medium text-slate-700">
                       {label}
                       <input
                         required
@@ -258,16 +274,74 @@ export default function ProductUploadForm() {
                         min={min}
                         step={name === "minimum_order_quantity" ? "1" : "0.01"}
                         defaultValue={name === "minimum_order_quantity" ? "1" : undefined}
-                        className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3 outline-none focus:border-[#176b45]"
+                        className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-[#F59E0B]"
                       />
                     </label>
                   ))}
                 </div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Product Description <span className="font-normal text-slate-500">(optional)</span>
+                  <textarea
+                    name="description"
+                    rows={4}
+                    maxLength={5000}
+                    placeholder="Describe the product, its condition, uses, and other helpful details."
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-[#F59E0B]"
+                  />
+                </label>
+                <fieldset className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <legend className="text-sm font-semibold text-slate-700">
+                      Product Specifications <span className="font-normal text-slate-500">(optional)</span>
+                    </legend>
+                    <button
+                      type="button"
+                      onClick={() => setSpecifications((current) => [...current, { key: "", value: "" }])}
+                      className="rounded bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#0B192C] hover:bg-amber-300"
+                    >
+                      + Add specification
+                    </button>
+                  </div>
+                  {specifications.map((specification, index) => (
+                    <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                      <label className="sr-only" htmlFor={`specification-key-${index}`}>Specification name</label>
+                      <input
+                        id={`specification-key-${index}`}
+                        value={specification.key}
+                        maxLength={80}
+                        onChange={(event) => setSpecifications((current) => current.map((item, row) =>
+                          row === index ? { ...item, key: event.target.value } : item,
+                        ))}
+                        placeholder="e.g. Material"
+                        className="min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#F59E0B]"
+                      />
+                      <label className="sr-only" htmlFor={`specification-value-${index}`}>Specification value</label>
+                      <input
+                        id={`specification-value-${index}`}
+                        value={specification.value}
+                        maxLength={200}
+                        onChange={(event) => setSpecifications((current) => current.map((item, row) =>
+                          row === index ? { ...item, value: event.target.value } : item,
+                        ))}
+                        placeholder="e.g. Stainless steel"
+                        className="min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#F59E0B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSpecifications((current) => current.filter((_, row) => row !== index))}
+                        aria-label={`Remove specification ${index + 1}`}
+                        className="rounded px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </fieldset>
               </section>
 
               <section className="rounded-lg border border-[#e9e4d8] p-5 sm:p-6">
-                <h2 className="font-semibold text-[#20251f]">Step A · Product photos</h2>
-                <p className="mt-1 text-sm leading-6 text-[#68716a]">
+                <h2 className="font-semibold text-[#0B192C]">Step A · Product photos</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
                   Upload 1–5 high-quality photos from your phone gallery.
                 </p>
                 <input
@@ -276,7 +350,7 @@ export default function ProductUploadForm() {
                   accept="image/*"
                   multiple
                   onChange={(event) => choosePhotos(event.target.files)}
-                  className="mt-4 block w-full text-sm text-[#343c36] file:mr-4 file:rounded-lg file:border-0 file:bg-[#edf5ef] file:px-4 file:py-2 file:font-semibold file:text-[#176b45]"
+                  className="mt-4 block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-amber-100 file:px-4 file:py-2 file:font-semibold file:text-[#0B192C]"
                 />
                 {photoPreviews.length > 0 && (
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -294,8 +368,8 @@ export default function ProductUploadForm() {
               </section>
 
               <section className="rounded-lg border border-[#e9e4d8] p-5 sm:p-6">
-                <h2 className="font-semibold text-[#20251f]">Step B · Live verification video</h2>
-                <p className="mt-1 text-sm leading-6 text-[#68716a]">
+                <h2 className="font-semibold text-[#0B192C]">Step B · Live verification video</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
                   Use the camera prompt to record this product now. The publish button stays
                   unavailable until a video is recorded.
                 </p>
@@ -308,7 +382,7 @@ export default function ProductUploadForm() {
                     const selected = event.target.files?.[0] ?? null;
                     setVideo(selected?.type.startsWith("video/") ? selected : null);
                   }}
-                  className="mt-4 block w-full text-sm text-[#343c36] file:mr-4 file:rounded-lg file:border-0 file:bg-[#edf5ef] file:px-4 file:py-2 file:font-semibold file:text-[#176b45]"
+                  className="mt-4 block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-amber-100 file:px-4 file:py-2 file:font-semibold file:text-[#0B192C]"
                 />
                 {video && (
                   <p className="mt-3 text-sm font-medium text-green-800">
@@ -325,7 +399,7 @@ export default function ProductUploadForm() {
               <button
                 type="submit"
                 disabled={loading || busy || !video || photos.length < 1 || photos.length > 5}
-                className="w-full rounded-lg bg-[#176b45] px-5 py-3.5 font-semibold text-white hover:bg-[#115638] disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-lg bg-[#F59E0B] px-5 py-3.5 font-bold text-[#0B192C] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Uploading product…" : "Publish Product"}
               </button>
