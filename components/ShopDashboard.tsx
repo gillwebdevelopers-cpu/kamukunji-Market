@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import ProductManager from "@/components/ProductManager";
 import PayoutSettings from "@/components/PayoutSettings";
 import ShopMapPinSettings from "@/components/ShopMapPinSettings";
@@ -27,6 +28,10 @@ type Shop = {
   map_latitude: number | null;
   map_longitude: number | null;
   paystack_subaccount_code: string | null;
+  payout_method: string | null;
+  payout_account: string | null;
+  payout_settlement_bank: string | null;
+  payout_status: string;
   logo_url: string | null;
   storefront_image_url: string | null;
   hero_banner_url: string | null;
@@ -41,6 +46,13 @@ const THEME_PRESETS = [
   { name: "Off-White & Slate", backgroundColor: "#F8FAFC", textColor: "#0F172A" },
   { name: "Emerald Dark", backgroundColor: "#064E3B", textColor: "#FFFFFF" },
 ] as const;
+const TEXT_COLOR_OPTIONS = [
+  { name: "White", value: "#FFFFFF" },
+  { name: "Near-black", value: "#0B192C" },
+  { name: "Charcoal", value: "#111827" },
+  { name: "Slate", value: "#334155" },
+  { name: "Gold", value: "#F59E0B" },
+];
 
 function isColor(value: string | undefined, fallback: string) {
   return value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
@@ -147,16 +159,18 @@ export default function ShopDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeTab, setActiveTab] = useState<"store" | "admin">("store");
   const [themeFeedback, setThemeFeedback] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [storefrontImageUrl, setStorefrontImageUrl] = useState("");
   const [heroBannerUrl, setHeroBannerUrl] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [storefrontImageFile, setStorefrontImageFile] = useState<File | null>(null);
-  const [heroBannerFile, setHeroBannerFile] = useState<File | null>(null);
   const [slogan, setSlogan] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [street, setStreet] = useState("");
+  const [buildingName, setBuildingName] = useState("");
+  const [floorNumber, setFloorNumber] = useState("");
+  const [stallNumber, setStallNumber] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -183,7 +197,7 @@ export default function ShopDashboard() {
       const { data, error: shopError } = await supabase
         .from("shops")
         .select(
-      "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
+          "id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,map_latitude,map_longitude,paystack_subaccount_code,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number",
         )
         .eq("owner_id", authData.session.user.id)
         .limit(1)
@@ -197,13 +211,30 @@ export default function ShopDashboard() {
         return;
       }
 
-      const currentShop = data as Shop;
+      const { data: payoutDetails, error: payoutError } = await supabase
+        .from("shop_payout_details")
+        .select("method,account,settlement_bank,status")
+        .eq("shop_id", data.id)
+        .maybeSingle();
+      if (payoutError) throw payoutError;
+
+      const currentShop = {
+        ...data,
+        payout_method: payoutDetails?.method ?? null,
+        payout_account: payoutDetails?.account ?? null,
+        payout_settlement_bank: payoutDetails?.settlement_bank ?? null,
+        payout_status: payoutDetails?.status ?? "not_submitted",
+      } as Shop;
       setShop(currentShop);
       setLogoUrl(currentShop.logo_url ?? "");
       setStorefrontImageUrl(currentShop.storefront_image_url ?? "");
       setHeroBannerUrl(currentShop.hero_banner_url ?? "");
       setSlogan(currentShop.slogan ?? "");
-      setWhatsappNumber(currentShop.whatsapp_number ?? "");
+      setWhatsappNumber((currentShop.whatsapp_number ?? "").replace(/\D/g, "").replace(/^254/, ""));
+      setStreet(currentShop.street);
+      setBuildingName(currentShop.building_name);
+      setFloorNumber(currentShop.floor_number);
+      setStallNumber(currentShop.stall_number);
       setBackgroundColor(
         isColor(currentShop.theme_config?.backgroundColor, "#FFFFFF"),
       );
@@ -254,11 +285,11 @@ export default function ShopDashboard() {
 
   function chooseBackgroundColor(color: string) {
     setBackgroundColor(color);
-    setThemeFeedback(
-      getContrastRatio(color, textColor) < 4.5
-        ? "Choose a text color with at least 4.5:1 contrast to save this theme."
-        : "",
-    );
+    const availableTextColors = TEXT_COLOR_OPTIONS.filter((option) => getContrastRatio(color, option.value) >= 4.5);
+    if (!availableTextColors.some((option) => option.value === textColor)) {
+      setTextColor(availableTextColors[0]?.value ?? "#FFFFFF");
+    }
+    setThemeFeedback("");
   }
 
   function chooseTextColor(color: string) {
@@ -274,6 +305,26 @@ export default function ShopDashboard() {
     setBackgroundColor(background);
     setTextColor(text);
     setThemeFeedback("");
+  }
+
+  async function saveLocationDetails() {
+    if (!shop) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const { data, error: updateError } = await supabase.from("shops").update({
+      street: street.trim(),
+      building_name: buildingName.trim(),
+      floor_number: floorNumber.trim(),
+      stall_number: stallNumber.trim(),
+    }).eq("id", shop.id).select("*").single();
+    if (updateError) {
+      setError(updateError.message);
+    } else {
+      setShop((current) => current ? { ...current, ...data } as Shop : current);
+      setNotice("Stall location details saved.");
+    }
+    setBusy(false);
   }
 
   function selectStoreImage(file: File | null, setFile: (file: File | null) => void) {
@@ -307,7 +358,7 @@ export default function ShopDashboard() {
         .single();
 
       if (updateError) throw updateError;
-      setShop(data as Shop);
+      setShop({ ...shop, ...data } as Shop);
       setNotice("Your storefront colors have been updated.");
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Could not update your theme.");
@@ -333,7 +384,7 @@ export default function ShopDashboard() {
     if (updateError) {
       setError(updateError.message);
     } else {
-      setShop(data as Shop);
+      setShop({ ...shop, ...data } as Shop);
       setNotice(
         data.is_physically_open
           ? "Your shop is now marked physically open."
@@ -349,24 +400,19 @@ export default function ShopDashboard() {
     setError("");
     setNotice("");
     const savedSlogan = slogan.trim();
-    const savedPhone = whatsappNumber.trim();
+    const savedPhone = whatsappNumber.replace(/\D/g, "").replace(/^254/, "");
     try {
       const savedLogo = logoFile ? await uploadStoreImage(ownerId, logoFile) : logoUrl;
       const savedImage = storefrontImageFile
         ? await uploadStoreImage(ownerId, storefrontImageFile)
         : storefrontImageUrl;
-      const savedBanner = heroBannerFile
-        ? await uploadStoreImage(ownerId, heroBannerFile)
-        : heroBannerUrl;
-
       const { data, error: updateError } = await supabase
         .from("shops")
         .update({
           logo_url: savedLogo || null,
           storefront_image_url: savedImage || null,
-          hero_banner_url: savedBanner || null,
           slogan: savedSlogan,
-          whatsapp_number: savedPhone,
+          whatsapp_number: savedPhone ? `+254${savedPhone}` : "",
         })
         .eq("id", shop.id)
         .select(
@@ -374,13 +420,11 @@ export default function ShopDashboard() {
         )
         .single();
       if (updateError) throw updateError;
-      setShop(data as Shop);
+      setShop({ ...shop, ...data } as Shop);
       setLogoUrl(savedLogo);
       setStorefrontImageUrl(savedImage);
-      setHeroBannerUrl(savedBanner);
       setLogoFile(null);
       setStorefrontImageFile(null);
-      setHeroBannerFile(null);
       setNotice("Storefront details saved.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Could not save storefront details.");
@@ -397,6 +441,13 @@ export default function ShopDashboard() {
     }
     router.push("/");
   }
+
+  const locationFields = [
+    { label: "Street", value: street, setValue: setStreet },
+    { label: "Building", value: buildingName, setValue: setBuildingName },
+    { label: "Floor", value: floorNumber, setValue: setFloorNumber },
+    { label: "Stall", value: stallNumber, setValue: setStallNumber },
+  ];
 
   return (
     <main className="min-h-screen w-full min-w-0 max-w-full overflow-x-hidden bg-[#f7f5ef] px-3 py-10 sm:px-5">
@@ -440,23 +491,6 @@ export default function ShopDashboard() {
           <p className="mt-8 text-sm text-[#68716a]">Loading your shop…</p>
         ) : shop ? (
           <>
-          <div className="mt-7 flex gap-2 border-b border-slate-200" role="tablist" aria-label="Seller dashboard sections">
-            {(["store", "admin"] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                className={`border-b-2 px-4 py-3 text-sm font-bold capitalize ${
-                  activeTab === tab ? "border-amber-500 text-[#0B192C]" : "border-transparent text-slate-500 hover:text-[#0B192C]"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-          {activeTab === "store" && <>
           <div className="mt-8 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <section className="w-full min-w-0 max-w-full rounded-lg border border-[#e9e4d8] bg-white p-4 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -489,19 +523,24 @@ export default function ShopDashboard() {
                     : `/shop/${shop.slug}`}
                 </Link>
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                {[
-                  ["Street", shop.street],
-                  ["Building", shop.building_name],
-                  ["Floor", shop.floor_number],
-                  ["Stall", shop.stall_number],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-[#ece9e1] p-4">
-                    <p className="text-xs text-[#68716a]">{label}</p>
-                    <p className="mt-1 font-medium text-[#343c36]">{value}</p>
-                  </div>
-                ))}
-              </div>
+              <details open className="mt-5 rounded-lg border border-[#ece9e1] p-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#0B192C]">
+                  Location Details <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                </summary>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {locationFields.map(({ label, value, setValue }) => (
+                    <label key={label} className="text-sm font-medium text-slate-700">
+                      {label}
+                      <input value={value} onChange={(event) => setValue(event.target.value)}
+                        className="mt-1 w-full border border-slate-300 px-3 py-2" />
+                    </label>
+                  ))}
+                </div>
+                <button type="button" disabled={busy} onClick={() => void saveLocationDetails()}
+                  className="mt-3 rounded-lg bg-[#0B192C] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                  Save location
+                </button>
+              </details>
               {shop.subscription_expires_at && (
                 <p className="mt-5 text-xs text-[#68716a]">
                   Free trial ends{" "}
@@ -528,11 +567,13 @@ export default function ShopDashboard() {
                 Mark physically {shop.is_physically_open ? "closed" : "open"}
               </button>
 
-              <div className="mt-8 space-y-4">
+              <details open className="mt-8 space-y-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#343c36]">
+                  Theme Color <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                </summary>
                 <div>
-                  <h3 className="font-semibold text-[#343c36]">Two-color theme</h3>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    Choose a business palette or customize both colors. Text colors below WCAG AA contrast are blocked.
+                    Choose the background first. Text options are limited to colors with at least 4.5:1 contrast.
                   </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -571,13 +612,15 @@ export default function ShopDashboard() {
                   </label>
                   <label className="flex items-center justify-between rounded-lg border border-[#deded6] px-3 py-2 text-sm text-[#343c36]">
                     Text
-                    <input
-                      aria-label="Custom text color"
-                      type="color"
+                    <select
+                      aria-label="Text color"
                       value={textColor}
                       onChange={(event) => chooseTextColor(event.target.value)}
-                      className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent"
-                    />
+                      className="max-w-40 rounded border border-slate-300 bg-white px-2 py-2">
+                      {TEXT_COLOR_OPTIONS
+                        .filter((option) => getContrastRatio(backgroundColor, option.value) >= 4.5)
+                        .map((option) => <option key={option.value} value={option.value}>{option.name}</option>)}
+                    </select>
                   </label>
                 </div>
                 <div
@@ -600,10 +643,12 @@ export default function ShopDashboard() {
                 >
                   Save theme
                 </button>
-              </div>
-              <div className="mt-8 space-y-4 border-t border-slate-200 pt-6">
-                <h3 className="font-semibold text-[#0B192C]">Storefront media &amp; contact</h3>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-3">
+              </details>
+              <details className="mt-6 border-t border-slate-200 pt-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#0B192C]">
+                  Storefront Media &amp; Contact <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                </summary>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <ImageUploadPicker
                     key={logoUrl}
                     label="Store Profile Picture / Logo"
@@ -618,52 +663,64 @@ export default function ShopDashboard() {
                     file={storefrontImageFile}
                     onChange={(file) => selectStoreImage(file, setStorefrontImageFile)}
                   />
-                  <ImageUploadPicker
-                    key={heroBannerUrl}
-                    label="Hero Banner"
-                    value={heroBannerUrl}
-                    file={heroBannerFile}
-                    onChange={(file) => selectStoreImage(file, setHeroBannerFile)}
-                  />
                 </div>
                 {!storefrontImageUrl && <p className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Add a storefront photo so buyers can recognize your stall.</p>}
-                {!heroBannerUrl && <p className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Add a wide hero banner to make your storefront stand out.</p>}
-                <label className="block text-sm font-medium">Store slogan<input maxLength={180} value={slogan} onChange={(event) => setSlogan(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="Your Kamukunji promise" /></label>
-                <label className="block text-sm font-medium">WhatsApp number<input type="tel" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="+254…" /></label>
+                <label className="mt-4 block text-sm font-medium">Store slogan<input maxLength={180} value={slogan} onChange={(event) => setSlogan(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" placeholder="Your Kamukunji promise" /></label>
+                <label className="mt-4 block text-sm font-medium">WhatsApp number
+                  <span className="mt-1 flex border border-slate-300">
+                    <span className="flex items-center border-r border-slate-300 bg-slate-50 px-3 text-sm font-semibold text-slate-700">+254</span>
+                    <input type="tel" inputMode="tel" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value.replace(/\D/g, "").replace(/^254/, ""))}
+                      className="min-w-0 flex-1 px-3 py-2 outline-none" placeholder="0712… or 712…" />
+                  </span>
+                </label>
                 <button type="button" disabled={busy} onClick={() => void saveStorefrontDetails()} className="w-full bg-[#0B192C] px-4 py-3 font-semibold text-white disabled:opacity-50">Save storefront details</button>
-              </div>
+              </details>
             </section>
           </div>
           <div className="mt-6 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-2">
-            <ShopMapPinSettings
-              shopId={shop.id}
-              initialLatitude={shop.map_latitude}
-              initialLongitude={shop.map_longitude}
-            />
-            <PayoutSettings
-              existingCode={shop.paystack_subaccount_code}
-              onConfigured={(code) =>
-                setShop((current) =>
-                  current ? { ...current, paystack_subaccount_code: code } : current,
-                )
-              }
-            />
+            <details className="rounded-lg border border-[#e9e4d8] bg-white p-5 shadow-sm sm:p-7">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#0B192C]">
+                Interactive Map Pin <ChevronDown aria-hidden="true" className="h-4 w-4" />
+              </summary>
+              <div className="mt-4">
+                <ShopMapPinSettings
+                  shopId={shop.id}
+                  initialLatitude={shop.map_latitude}
+                  initialLongitude={shop.map_longitude}
+                />
+              </div>
+            </details>
+            <details className="rounded-lg border border-[#e9e4d8] bg-white p-5 shadow-sm sm:p-7">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#0B192C]">
+                Payout Details <ChevronDown aria-hidden="true" className="h-4 w-4" />
+              </summary>
+              <div className="mt-4">
+                <PayoutSettings
+                  shopId={shop.id}
+                  existingCode={shop.paystack_subaccount_code}
+                  initialMethod={shop.payout_method}
+                  initialAccount={shop.payout_account}
+                  initialSettlementBank={shop.payout_settlement_bank}
+                  initialStatus={shop.payout_status}
+                />
+              </div>
+            </details>
           </div>
           <div className="w-full min-w-0 max-w-full">
             <ProductManager shopId={shop.id} />
           </div>
-          </>}
-          {activeTab === "admin" && (
+          <div className="mt-6">
             <SellerAdminPanel
               shop={shop}
               storefront={{
                 backgroundColor,
                 textColor,
                 heroBannerUrl,
+                storefrontImageUrl,
                 logoUrl,
               }}
             />
-          )}
+          </div>
           </>
         ) : role === "super_admin" ? (
           <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-8 shadow-sm">

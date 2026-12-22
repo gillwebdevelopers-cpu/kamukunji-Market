@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Navbar, { BottomNavigation, NavigationProvider } from "@/components/Navbar";
 import { MarketplaceUIProvider } from "@/components/MarketplaceUIProvider";
 import CookieBanner from "@/components/CookieBanner";
+import FloatingCart from "@/components/FloatingCart";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NavigationProvider>
           <MarketplaceUIProvider>
             <Navbar />
+            <FloatingCart />
             {children}
             <CookieBanner />
           </MarketplaceUIProvider>

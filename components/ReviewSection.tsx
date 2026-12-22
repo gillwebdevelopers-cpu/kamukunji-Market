@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { recordMarketInterest } from "@/lib/interest";
+import { recordProductInteraction } from "@/lib/interactions";
 
 type ReviewTarget = "product" | "shop";
 
@@ -148,6 +149,9 @@ export default function ReviewSection({
       setOwnReview({ rating, comment: comment.trim() });
       if (target === "product" && productCategory) {
         recordMarketInterest("commentedCategories", productCategory);
+      }
+      if (target === "product") {
+        await recordProductInteraction(targetId, "comment");
       }
       setReload((current) => current + 1);
     } catch (submitError: unknown) {

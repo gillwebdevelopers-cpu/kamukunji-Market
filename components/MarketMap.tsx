@@ -175,15 +175,18 @@ function MapCanvas({
 export default function MarketMap({
   initialShopId = null,
   initialDirections = false,
+  initialSearchQuery = "",
 }: {
   initialShopId?: string | null;
   initialDirections?: boolean;
+  initialSearchQuery?: string;
 }) {
   const [shops, setShops] = useState<Shop[]>([]);
   const [street, setStreet] = useState("");
   const [building, setBuilding] = useState("");
   const [floor, setFloor] = useState("");
   const [category, setCategory] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [selectedShopId, setSelectedShopId] = useState<string | null>(initialShopId);
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
   const [directionsRequested] = useState(initialDirections);
@@ -263,9 +266,13 @@ export default function MarketMap({
       (!street || shop.street === street)
       && (!building || shop.building_name === building)
       && (!floor || shop.floor_number === floor)
-      && (!category || shop.categories.includes(category)),
+      && (!category || shop.categories.includes(category))
+      && (!searchQuery.trim() || [
+        shop.name, shop.street, shop.building_name, shop.floor_number, shop.stall_number,
+        ...shop.categories,
+      ].some((value) => value.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))),
     ),
-    [building, category, floor, shops, street],
+    [building, category, floor, searchQuery, shops, street],
   );
   const selectShop = useCallback((id: string) => setSelectedShopId(id), []);
   const hasApproximateLocations = filteredShops.some((shop) => shop.map_latitude === null);
@@ -323,8 +330,12 @@ export default function MarketMap({
 
         <section
           aria-label="Map filters"
-          className="mb-5 grid gap-3 rounded-lg border border-[#e9e4d8] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="mb-5 grid gap-3 rounded-lg border border-[#e9e4d8] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
         >
+          <label className="sr-only" htmlFor="map-location-search">Search locations</label>
+          <input id="map-location-search" type="search" value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search locations"
+            className="rounded-lg border border-[#deded6] px-3 py-3 text-sm" />
           <select
             aria-label="Filter map by street"
             value={street}

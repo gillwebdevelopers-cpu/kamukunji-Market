@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import ReviewSection from "@/components/ReviewSection";
 
 type Order = {
   id: string;
@@ -13,6 +14,7 @@ type Order = {
   combined_seller_notice: string;
   status: string;
   created_at: string;
+  delivery_confirmed_at: string | null;
 };
 type Item = {
   id: string;
@@ -36,7 +38,7 @@ type Shipment = {
 type Shop = { id: string; name: string; slug: string; building_name: string; floor_number: string; stall_number: string };
 type Product = { id: string; title: string };
 
-export default function BuyerOrders() {
+export default function BuyerOrders({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -45,10 +47,12 @@ export default function BuyerOrders() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [ratingOrderId, setRatingOrderId] = useState("");
+  const [signedIn, setSignedIn] = useState(false);
 
   const loadOrders = useCallback(async (buyerId: string) => {
     const { data: orderData, error: orderError } = await supabase.from("marketplace_orders")
-      .select("id,order_group_id,delivery_county,delivery_town,combined_seller_notice,status,created_at")
+      .select("id,order_group_id,delivery_county,delivery_town,combined_seller_notice,status,created_at,delivery_confirmed_at")
       .eq("buyer_id", buyerId).order("created_at", { ascending: false });
     if (orderError) throw orderError;
     const rows = (orderData ?? []) as Order[];
@@ -99,9 +103,14 @@ export default function BuyerOrders() {
       if (authError) throw authError;
       const user = data.session?.user;
       if (!user) {
+        if (embedded) {
+          setLoading(false);
+          return;
+        }
         router.replace(`/login?next=${encodeURIComponent("/orders")}`);
         return;
       }
+      setSignedIn(true);
       await loadOrders(user.id);
       channel = supabase.channel(`buyer-orders-${user.id}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "order_shipments" }, () => {
@@ -118,7 +127,7 @@ export default function BuyerOrders() {
       active = false;
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [loadOrders, router]);
+  }, [embedded, loadOrders, router]);
 
   const shopById = new Map(shops.map((shop) => [shop.id, shop]));
   const productById = new Map(products.map((product) => [product.id, product]));
@@ -130,14 +139,15 @@ export default function BuyerOrders() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 pb-24 sm:px-7">
+    <section className={`min-w-0 bg-slate-50 px-4 py-8 sm:px-7 ${embedded ? "mt-8 border border-slate-200" : "min-h-screen pb-24"}`}>
       <div className="mx-auto max-w-5xl">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700">Buyer account</p>
-        <h1 className="mt-2 text-3xl font-bold text-[#0B192C]">Orders &amp; parcel tracking</h1>
+        <h1 className="mt-2 text-3xl font-bold text-[#0B192C]">{embedded ? "Purchased Products" : "Orders &amp; parcel tracking"}</h1>
         {error && <p role="alert" className="mt-5 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {loading ? <p className="mt-6 text-sm text-slate-600">Loading orders…</p> : orders.length === 0 ? (
           <section className="mt-6 border border-slate-200 bg-white p-6">
-            <p className="text-sm text-slate-600">You haven’t placed a market order yet.</p>
+            <p className="text-sm text-slate-600">{embedded && !signedIn ? "Sign in to see your past purchases and confirm deliveries." : "You haven’t placed a market order yet."}</p>
+            {embedded && <Link href="/login?next=%2Fcart" className="mt-3 inline-block font-semibold text-amber-800 hover:underline">Sign in</Link>}
             <Link href="/" className="mt-3 inline-block font-semibold text-amber-800 hover:underline">Browse products</Link>
           </section>
         ) : (
@@ -195,12 +205,47 @@ export default function BuyerOrders() {
                       {orderShipments.length === 0 && <p className="text-sm text-slate-500">Seller tracking is not available yet.</p>}
                     </div>
                   </section>
+                  {order.status === "complete" && (
+                    <p className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+                      Delivery received{order.delivery_confirmed_at ? ` · ${new Date(order.delivery_confirmed_at).toLocaleDateString()}` : ""}
+                    </p>
+                  )}
+                  {order.status !== "complete" && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const confirmedAt = new Date().toISOString();
+                        const { error: confirmError } = await supabase.from("marketplace_orders")
+                          .update({ status: "complete", delivery_confirmed_at: confirmedAt })
+                          .eq("id", order.id);
+                        if (confirmError) {
+                          setError(confirmError.message);
+                          return;
+                        }
+                        setOrders((current) => current.map((item) => item.id === order.id
+                          ? { ...item, status: "complete", delivery_confirmed_at: confirmedAt }
+                          : item));
+                        setRatingOrderId(order.id);
+                      }}
+                      className="mt-4 rounded-lg bg-[#0B192C] px-4 py-3 text-sm font-bold text-white"
+                    >
+                      Confirm Delivery Received
+                    </button>
+                  )}
+                  {ratingOrderId === order.id && (
+                    <div className="mt-4 space-y-3">
+                      <p className="font-bold text-[#0B192C]">Rate the stalls in this delivery</p>
+                      {[...new Set(orderItems.map((item) => item.shop_id))].map((shopId) => (
+                        <ReviewSection key={`${order.id}-${shopId}`} target="shop" targetId={shopId} />
+                      ))}
+                    </div>
+                  )}
                 </article>
               );
             })}
           </div>
         )}
       </div>
-    </main>
+    </section>
   );
 }

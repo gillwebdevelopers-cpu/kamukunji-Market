@@ -82,8 +82,6 @@ type Product = {
   minimum_order_quantity: number;
   images: string[] | null;
   in_stock: boolean;
-  verification_video_url: string | null;
-  is_fyp_post: boolean;
 };
 
 type StoreAd = {
@@ -96,6 +94,14 @@ type StoreAd = {
   daily_spend_kes: number;
   spend_day: string;
   search_keywords: string[];
+  featured_product_ids: string[];
+};
+type VideoPost = {
+  id: string;
+  shop_id: string;
+  product_id: string;
+  video_url: string;
+  hashtags: string[];
 };
 type ProductEngagement = {
   product_id: string;
@@ -122,6 +128,8 @@ type Filters = {
   floor: string;
   category: string;
   inStock: boolean;
+  minPrice: string;
+  maxPrice: string;
 };
 
 function ProductCard({
@@ -193,7 +201,7 @@ function ProductCard({
           className="mt-2 flex min-w-0 items-center gap-1 rounded bg-slate-100 px-1.5 py-1 text-[10px] font-medium text-slate-700 hover:underline"
         >
           <MapPin aria-hidden="true" className="h-3 w-3 shrink-0" />
-          <span className="truncate">{shop.name} · Stall {shop.stall_number}</span>
+          <span className="truncate">{shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
         </Link>
         <div className="mt-2">
           <AddToCartButton productId={product.id} compact />
@@ -213,10 +221,12 @@ function ShopDirectoryCard({
   shop,
   products,
   rating,
+  featureVideo,
 }: {
   shop: Shop;
   products: Product[];
   rating?: RatingSummary;
+  featureVideo?: Pick<VideoPost, "id" | "video_url">;
 }) {
   const categoriesForShop = [...new Set(products.map((product) => product.category))].slice(0, 5);
   const whatsAppUrl = getKenyaWhatsAppUrl(shop.whatsapp_number);
@@ -280,7 +290,7 @@ function ShopDirectoryCard({
           </div>
           <p className="mt-2 flex min-w-0 items-start gap-1 text-[10px] font-semibold leading-4 sm:text-xs">
             <MapPin aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-            <span className="min-w-0 break-words">{getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
+            <span className="min-w-0 break-words">{shop.street} · {getBuildingName(shop)} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
           </p>
           <p className="mt-1 line-clamp-2 text-[10px] opacity-90 sm:text-xs">
             {shop.slogan || "Quality goods from Kamukunji Market."}
@@ -299,6 +309,19 @@ function ShopDirectoryCard({
         </div>
       </div>
       <div className="w-full min-w-0 max-w-full p-3">
+        {featureVideo && (
+          <Link href={`/fyp?videoId=${encodeURIComponent(featureVideo.id)}`} className="mb-3 block overflow-hidden rounded-md bg-black">
+            <video
+              src={featureVideo.video_url}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label={`${shop.name} public FYP preview`}
+              className="aspect-video max-h-40 w-full object-cover"
+            />
+          </Link>
+        )}
         <div className="flex items-center gap-1 text-xs font-semibold text-slate-700">
           <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
           {rating ? `${rating.average.toFixed(1)} (${rating.count})` : "No ratings yet"}
@@ -341,6 +364,7 @@ export default function MarketplaceExplorer({
   const router = useRouter();
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [videoPosts, setVideoPosts] = useState<VideoPost[]>([]);
   const [productEngagement, setProductEngagement] = useState<Record<string, ProductEngagement>>({});
   const [storeAds, setStoreAds] = useState<StoreAd[]>([]);
   const [heroImageUrl, setHeroImageUrl] = useState("");
@@ -355,6 +379,8 @@ export default function MarketplaceExplorer({
     floor: "",
     category: "",
     inStock: false,
+    minPrice: "",
+    maxPrice: "",
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -376,6 +402,7 @@ export default function MarketplaceExplorer({
         { data: adData, error: adError },
         { data: settingsData, error: settingsError },
         { data: engagementData, error: engagementError },
+        { data: videoPostData, error: videoPostError },
       ] = await Promise.all([
         supabase
           .from("shops")
@@ -386,7 +413,7 @@ export default function MarketplaceExplorer({
         supabase
           .from("products")
           .select(
-            "id,shop_id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,in_stock,verification_video_url,is_fyp_post",
+            "id,shop_id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,in_stock",
           )
           .eq("verification_status", "approved")
           .order("created_at", { ascending: false }),
@@ -399,11 +426,13 @@ export default function MarketplaceExplorer({
           .select("target_id,average_rating,review_count"),
         supabase
           .from("store_ads")
-          .select("id,shop_id,headline,category,max_cpc_kes,daily_budget_kes,daily_spend_kes,spend_day,search_keywords")
+          .select("id,shop_id,headline,category,max_cpc_kes,daily_budget_kes,daily_spend_kes,spend_day,search_keywords,featured_product_ids")
           .eq("is_active", true),
         supabase.from("homepage_settings").select("home_hero_image_url").maybeSingle(),
         supabase.from("product_engagement_summaries")
           .select("product_id,view_count,like_count,comment_count,follow_count"),
+        supabase.from("video_posts").select("id,shop_id,product_id,video_url,hashtags")
+          .eq("status", "published"),
       ]);
       if (shopError) throw shopError;
       if (productError) throw productError;
@@ -413,9 +442,11 @@ export default function MarketplaceExplorer({
       if (adError) throw adError;
       if (settingsError) throw settingsError;
       if (engagementError) throw engagementError;
+      if (videoPostError) throw videoPostError;
       if (!active) return;
       setShops([...new Map(((shopData ?? []) as Shop[]).map((shop) => [shop.id, shop])).values()]);
       setProducts((productData ?? []) as Product[]);
+      setVideoPosts((videoPostData ?? []) as VideoPost[]);
       setProductEngagement(Object.fromEntries(
         ((engagementData ?? []) as ProductEngagement[]).map((summary) => [summary.product_id, summary]),
       ));
@@ -464,6 +495,12 @@ export default function MarketplaceExplorer({
       productsByShop.set(product.shop_id, current);
     }
     const term = search.trim().toLocaleLowerCase();
+    const videosByProduct = new Map<string, VideoPost[]>();
+    for (const post of videoPosts) {
+      const current = videosByProduct.get(post.product_id) ?? [];
+      current.push(post);
+      videosByProduct.set(post.product_id, current);
+    }
 
     const visibleShops = shops.filter((shop) => {
       if (filters.street && shop.street !== filters.street) return false;
@@ -472,15 +509,24 @@ export default function MarketplaceExplorer({
       const shopProducts = productsByShop.get(shop.id) ?? [];
       const matchingProducts = shopProducts.filter((product) =>
         (!filters.category || product.category === filters.category)
-        && (!filters.inStock || product.in_stock),
+        && (!filters.inStock || product.in_stock)
+        && (!filters.minPrice || Number(product.retail_price) >= Number(filters.minPrice))
+        && (!filters.maxPrice || Number(product.retail_price) <= Number(filters.maxPrice)),
       );
-      if ((filters.category || filters.inStock) && matchingProducts.length === 0) return false;
+      if ((filters.category || filters.inStock || filters.minPrice || filters.maxPrice) && matchingProducts.length === 0) return false;
       if (!term) return true;
       return shop.name.toLocaleLowerCase().includes(term)
         || shopProducts.some((product) =>
           (!filters.category || product.category === filters.category)
           && (!filters.inStock || product.in_stock)
+          && (!filters.minPrice || Number(product.retail_price) >= Number(filters.minPrice))
+          && (!filters.maxPrice || Number(product.retail_price) <= Number(filters.maxPrice))
           && product.title.toLocaleLowerCase().includes(term),
+        )
+        || shopProducts.some((product) =>
+          (videosByProduct.get(product.id) ?? []).some((post) =>
+            post.hashtags.some((hashtag) => hashtag.toLocaleLowerCase().includes(term.replace(/^#/, ""))),
+          ),
         );
     });
     const visibleShopIds = new Set(visibleShops.map((shop) => shop.id));
@@ -489,9 +535,15 @@ export default function MarketplaceExplorer({
       if (!shop || !visibleShopIds.has(shop.id)) return false;
       if (filters.category && product.category !== filters.category) return false;
       if (filters.inStock && !product.in_stock) return false;
+      if (filters.minPrice && Number(product.retail_price) < Number(filters.minPrice)) return false;
+      if (filters.maxPrice && Number(product.retail_price) > Number(filters.maxPrice)) return false;
       if (!term) return true;
       return shop.name.toLocaleLowerCase().includes(term)
-        || product.title.toLocaleLowerCase().includes(term);
+        || product.title.toLocaleLowerCase().includes(term)
+        || product.category.toLocaleLowerCase().includes(term)
+        || (videosByProduct.get(product.id) ?? []).some((post) =>
+          post.hashtags.some((hashtag) => hashtag.toLocaleLowerCase().includes(term.replace(/^#/, ""))),
+        );
     });
     const interestTerms = [...interest.searches, ...interest.followedShops, ...interest.clickedShops].map((item) => item.toLocaleLowerCase());
     visibleProducts.sort((left, right) => {
@@ -507,15 +559,28 @@ export default function MarketplaceExplorer({
           + (productEngagement[product.id]?.like_count ?? 0) * 3
           + (productEngagement[product.id]?.comment_count ?? 0) * 2
           + (productEngagement[product.id]?.follow_count ?? 0) * 4
-          + (product.is_fyp_post && product.verification_video_url ? 1 : 0);
       };
       return score(right) - score(left);
     });
+
+    const visibleProductIds = new Set(visibleProducts.map((product) => product.id));
+    const visibleVideoPosts = videoPosts.filter((post) =>
+      visibleProductIds.has(post.product_id)
+      && (!term || post.hashtags.some((hashtag) => hashtag.toLocaleLowerCase().includes(term.replace(/^#/, "")))
+        || (productsByShop.get(post.shop_id) ?? []).some((product) =>
+          product.id === post.product_id
+          && `${product.title} ${product.category}`.toLocaleLowerCase().includes(term),
+        )),
+    ).map((post) => ({
+      post,
+      product: products.find((product) => product.id === post.product_id)!,
+    })).filter(({ product }) => Boolean(product));
 
     return {
       shopById,
       visibleShops,
       visibleProducts,
+      visibleVideoPosts,
       sponsored: deduplicateSponsoredShops(visibleShops.filter((shop) => shop.is_sponsored)),
       verifiedOpen: visibleShops.filter(
         (shop) => !shop.is_sponsored && shop.is_verified && shop.is_physically_open,
@@ -524,7 +589,7 @@ export default function MarketplaceExplorer({
         (shop) => !shop.is_sponsored && !(shop.is_verified && shop.is_physically_open),
       ),
     };
-  }, [filters, interest, productEngagement, products, search, shops]);
+  }, [filters, interest, productEngagement, products, search, shops, videoPosts]);
 
   const buildingOptions = useMemo(
     () => [...new Set([...buildings, ...shops.map(getBuildingName)])].sort(),
@@ -621,13 +686,13 @@ export default function MarketplaceExplorer({
               <h2 className="font-semibold text-[#0B192C]">Filter stalls and products</h2>
               <button
                 type="button"
-                onClick={() => setFilters({ street: "", building: "", floor: "", category: "", inStock: false })}
+                onClick={() => setFilters({ street: "", building: "", floor: "", category: "", inStock: false, minPrice: "", maxPrice: "" })}
                 className="text-sm font-semibold text-amber-700 hover:underline"
               >
                 Clear filters
               </button>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
               <select
                 aria-label="Filter by street"
                 value={filters.street}
@@ -673,6 +738,14 @@ export default function MarketplaceExplorer({
                 />
                 In stock only
               </label>
+              <label className="text-sm font-medium text-[#343c36]">Min price (KES)
+                <input type="number" min="0" value={filters.minPrice} onChange={(event) => updateFilter("minPrice", event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#deded6] px-3 py-2.5" />
+              </label>
+              <label className="text-sm font-medium text-[#343c36]">Max price (KES)
+                <input type="number" min="0" value={filters.maxPrice} onChange={(event) => updateFilter("maxPrice", event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#deded6] px-3 py-2.5" />
+              </label>
             </div>
           </section>
         )}
@@ -701,6 +774,7 @@ export default function MarketplaceExplorer({
                       shop={shop}
                       products={filtered.visibleProducts.filter((product) => product.shop_id === shop.id)}
                       rating={shopRatings[shop.id]}
+                      featureVideo={videoPosts.find((post) => post.shop_id === shop.id)}
                     />
                   ))}
                 </div>
@@ -724,6 +798,7 @@ export default function MarketplaceExplorer({
                       shop={shop}
                       products={filtered.visibleProducts.filter((product) => product.shop_id === shop.id)}
                       rating={shopRatings[shop.id]}
+                      featureVideo={videoPosts.find((post) => post.shop_id === shop.id)}
                     />
                   ))}
                 </div>
@@ -748,6 +823,7 @@ export default function MarketplaceExplorer({
                         shop={shop}
                         products={filtered.visibleProducts.filter((product) => product.shop_id === shop.id)}
                         rating={shopRatings[shop.id]}
+                        featureVideo={videoPosts.find((post) => post.shop_id === shop.id)}
                       />
                     ))}
                   </div>
@@ -791,9 +867,7 @@ export default function MarketplaceExplorer({
               </section>
             )}
 
-            {!directory && filtered.visibleProducts.some(
-              (product) => product.is_fyp_post && product.verification_video_url,
-            ) && (
+            {!directory && filtered.visibleVideoPosts.length > 0 && (
               <section className="mt-5">
                 <div className="mb-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
@@ -802,19 +876,18 @@ export default function MarketplaceExplorer({
                   <h2 className="mt-1 text-lg font-bold text-[#0B192C]">FYP Shorts</h2>
                 </div>
                 <div className="flex flex-nowrap gap-2.5 overflow-x-auto pb-2">
-                  {filtered.visibleProducts
-                    .filter((product) => product.is_fyp_post && product.verification_video_url)
-                    .map((product) => {
-                      const shop = filtered.shopById.get(product.shop_id);
+                  {filtered.visibleVideoPosts
+                    .map(({ post, product }) => {
+                      const shop = filtered.shopById.get(post.shop_id);
                       const images = product?.images ?? [];
                       return shop ? (
                         <Link
-                          key={product.id}
-                          href={`/fyp?videoId=${encodeURIComponent(product.id)}`}
+                          key={post.id}
+                          href={`/fyp?videoId=${encodeURIComponent(post.id)}`}
                           className="group relative aspect-[9/16] w-32 shrink-0 overflow-hidden rounded-md bg-[#0B192C] shadow-md"
                         >
                           <video
-                            src={product.verification_video_url ?? undefined}
+                            src={post.video_url}
                             poster={images[0]}
                             muted
                             loop
@@ -829,6 +902,8 @@ export default function MarketplaceExplorer({
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-3 pt-12 text-white">
                             <p className="line-clamp-2 text-sm font-bold">{product.title}</p>
                             <p className="mt-1 truncate text-xs text-white/75">{shop.name}</p>
+                            <p className="mt-1 truncate text-[9px] text-white/65">{shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</p>
+                            {post.hashtags.length > 0 && <p className="mt-1 truncate text-[9px] font-semibold text-amber-200">{post.hashtags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}</p>}
                             <p className="mt-1 text-xs font-semibold text-amber-300">
                               KES {Number(product.retail_price).toLocaleString()}
                             </p>
@@ -861,6 +936,7 @@ export default function MarketplaceExplorer({
                             name={shop.name}
                             slug={shop.slug}
                             heroBannerUrl={shop.hero_banner_url}
+                            storefrontImageUrl={shop.storefront_image_url}
                             logoUrl={shop.logo_url}
                             headline={ad.headline}
                             categories={[ad.category, ...(ad.search_keywords ?? []).slice(0, 3)]}
@@ -869,8 +945,18 @@ export default function MarketplaceExplorer({
                             verified={shop.is_verified}
                             open={shop.is_physically_open}
                             building={getBuildingName(shop)}
+                            street={shop.street}
                             floor={shop.floor_number}
                             stall={shop.stall_number}
+                            featureVideoUrl={videoPosts.find((post) => post.shop_id === shop.id)?.video_url}
+                            featuredProducts={products
+                              .filter((product) => product.shop_id === shop.id && (ad.featured_product_ids ?? []).includes(product.id))
+                              .map((product) => ({
+                                id: product.id,
+                                title: product.title,
+                                retail_price: product.retail_price,
+                                image: product.images?.[0] ?? null,
+                              }))}
                           />
                           <div className="p-4">
                             <button type="button" onClick={() => void visitSponsoredAd(ad, shop.slug)} className="w-full bg-[#0B192C] px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">

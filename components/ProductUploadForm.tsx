@@ -26,6 +26,12 @@ export default function ProductUploadForm() {
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const photoPreviewsRef = useRef<string[]>([]);
   const [specifications, setSpecifications] = useState<Array<{ key: string; value: string }>>([]);
+  const [transportRates, setTransportRates] = useState<Array<{
+    county: string;
+    subCounty: string;
+    town: string;
+    priceKes: string;
+  }>>([]);
   const [video, setVideo] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -157,6 +163,12 @@ export default function ProductUploadForm() {
         specificationKeys.add(normalizedKey);
       }
       const specificationValues = Object.fromEntries(specificationEntries);
+      if (transportRates.some((rate) =>
+        !rate.county.trim() || !rate.subCounty.trim() || !rate.town.trim()
+        || !Number.isFinite(Number(rate.priceKes)) || Number(rate.priceKes) < 0,
+      )) {
+        throw new Error("Complete every transport town and enter a non-negative delivery price.");
+      }
 
       const imageUrls: string[] = [];
       for (const photo of photos) {
@@ -179,7 +191,7 @@ export default function ProductUploadForm() {
         .from("verification-videos")
         .getPublicUrl(videoPath).data.publicUrl;
 
-      const { error: insertError } = await supabase.from("products").insert({
+      const { data: createdProduct, error: insertError } = await supabase.from("products").insert({
         shop_id: shop.id,
         title,
         category: String(formData.get("category") ?? ""),
@@ -193,9 +205,20 @@ export default function ProductUploadForm() {
         image_urls: imageUrls,
         verification_video_url: videoUrl,
         verification_status: "pending",
-        is_fyp_post: true,
-      });
+        is_fyp_post: false,
+      }).select("id").single();
       if (insertError) throw insertError;
+      const rates = transportRates.map((rate) => ({
+        product_id: createdProduct.id,
+        county: rate.county.trim(),
+        sub_county: rate.subCounty.trim(),
+        town: rate.town.trim(),
+        price_kes: Number(rate.priceKes),
+      })).filter((rate) => rate.county && rate.sub_county && rate.town);
+      if (rates.length) {
+        const { error: ratesError } = await supabase.from("product_transport_rates").insert(rates);
+        if (ratesError) throw ratesError;
+      }
 
       router.push("/dashboard");
       router.refresh();
@@ -337,6 +360,45 @@ export default function ProductUploadForm() {
                     </div>
                   ))}
                 </fieldset>
+              </section>
+
+              <section className="space-y-3 rounded-lg border border-[#e9e4d8] p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-[#0B192C]">Transport fees by town</h2>
+                    <p className="mt-1 text-xs text-slate-600">Add a county, sub-county, town, and delivery price for each route.</p>
+                  </div>
+                  <button type="button" onClick={() => setTransportRates((current) => [
+                    ...current, { county: "", subCounty: "", town: "", priceKes: "0" },
+                  ])} className="rounded bg-[#F59E0B] px-3 py-2 text-xs font-bold text-[#0B192C]">
+                    + Add town
+                  </button>
+                </div>
+                {transportRates.map((rate, index) => (
+                  <div key={index} className="grid gap-2 sm:grid-cols-5">
+                    {([
+                      ["County", "county"],
+                      ["Sub-county", "subCounty"],
+                      ["Town", "town"],
+                    ] as const).map(([label, key]) => (
+                      <label key={key} className="text-xs font-semibold text-slate-600">
+                        {label}
+                        <input required value={rate[key]} onChange={(event) => setTransportRates((current) =>
+                          current.map((item, row) => row === index ? { ...item, [key]: event.target.value } : item),
+                        )} className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
+                      </label>
+                    ))}
+                    <label className="text-xs font-semibold text-slate-600">
+                      Fee (KES)
+                      <input type="number" min="0" step="1" required value={rate.priceKes}
+                        onChange={(event) => setTransportRates((current) =>
+                          current.map((item, row) => row === index ? { ...item, priceKes: event.target.value } : item),
+                        )} className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
+                    </label>
+                    <button type="button" onClick={() => setTransportRates((current) => current.filter((_, row) => row !== index))}
+                      className="self-end px-3 py-2 text-xs font-semibold text-red-700">Remove</button>
+                  </div>
+                ))}
               </section>
 
               <section className="rounded-lg border border-[#e9e4d8] p-5 sm:p-6">

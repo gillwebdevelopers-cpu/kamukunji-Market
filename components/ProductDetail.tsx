@@ -15,6 +15,7 @@ import {
 import ReviewSection from "@/components/ReviewSection";
 import { addCartLine } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
+import { recordProductInteraction } from "@/lib/interactions";
 
 type Product = {
   id: string;
@@ -27,7 +28,6 @@ type Product = {
   images: string[] | null;
   description: string | null;
   specifications: Record<string, string> | null;
-  verification_video_url: string | null;
   verification_status: string;
   in_stock: boolean;
 };
@@ -42,6 +42,7 @@ type Shop = {
   stall_number: string;
   owner_id: string;
   logo_url: string | null;
+  storefront_image_url: string | null;
   is_verified: boolean;
 };
 
@@ -71,7 +72,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
           supabase.auth.getSession(),
           supabase
             .from("products")
-            .select("id,shop_id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,description,specifications,verification_video_url,verification_status,in_stock")
+            .select("id,shop_id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,description,specifications,verification_status,in_stock")
             .eq("id", productId)
             .maybeSingle(),
         ]);
@@ -90,7 +91,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
       ] = await Promise.all([
         supabase
           .from("shops")
-          .select("id,name,slug,street,building_name,floor_number,stall_number,owner_id,logo_url,is_verified")
+          .select("id,name,slug,street,building_name,floor_number,stall_number,owner_id,logo_url,storefront_image_url,is_verified")
           .eq("id", productData.shop_id)
           .maybeSingle(),
         supabase
@@ -140,6 +141,9 @@ export default function ProductDetail({ productId }: { productId: string }) {
         : null);
       setShopProductCount(count ?? 0);
       setLoading(false);
+      void recordProductInteraction(productId, "product_open").catch((interactionError: unknown) =>
+        console.error("Could not record product open:", interactionError),
+      );
     }
 
     void loadProduct().catch((loadError: unknown) => {
@@ -174,6 +178,11 @@ export default function ProductDetail({ productId }: { productId: string }) {
     }
     setActionError("");
     setSaved(!saved);
+    if (!saved) {
+      void recordProductInteraction(productId, "favorite").catch((interactionError: unknown) =>
+        setActionError(interactionError instanceof Error ? interactionError.message : "Could not record this favorite."),
+      );
+    }
   }
 
   async function shareProduct() {
@@ -185,6 +194,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
         await navigator.clipboard.writeText(url);
         setShareNotice("Product link copied.");
       }
+      await recordProductInteraction(productId, "share");
     } catch (shareError) {
       if (shareError instanceof Error && shareError.name !== "AbortError") {
         setShareNotice("Could not share this product.");
@@ -261,8 +271,17 @@ export default function ProductDetail({ productId }: { productId: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-3 pb-48 pt-4 sm:px-6 sm:pt-8">
-      <div className="mx-auto max-w-6xl">
+    <main className="relative isolate min-h-screen overflow-hidden bg-slate-50 px-3 pb-48 pt-4 sm:px-6 sm:pt-8">
+      {shop.storefront_image_url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={shop.storefront_image_url}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full scale-110 object-cover opacity-20 blur-2xl"
+        />
+      )}
+      <div className="relative z-10 mx-auto max-w-6xl">
         <Link href="/" className="text-sm font-semibold text-amber-700 hover:underline">
           ← Back to products
         </Link>
@@ -309,17 +328,6 @@ export default function ProductDetail({ productId }: { productId: string }) {
               )}
             </div>
             {shareNotice && <p role="status" className="mt-2 text-xs text-slate-600">{shareNotice}</p>}
-            {product.verification_video_url && (
-              <video
-                src={product.verification_video_url}
-                poster={images[0]}
-                controls
-                playsInline
-                preload="metadata"
-                className="mt-4 max-h-[34rem] w-full rounded-xl bg-[#0B192C]"
-                aria-label={`Live verification video for ${product.title}`}
-              />
-            )}
           </section>
 
           <section className="self-start rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">

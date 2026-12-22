@@ -7,6 +7,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { readCart, writeCart, type CartLine } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
 import { recordMarketInterest } from "@/lib/interest";
+import BuyerOrders from "@/components/BuyerOrders";
 
 type CartProduct = {
   id: string;
@@ -27,6 +28,14 @@ type CartShop = {
   stall_number: string;
   whatsapp_number: string;
 };
+type TransportRate = {
+  id: string;
+  product_id: string;
+  county: string;
+  sub_county: string;
+  town: string;
+  price_kes: number;
+};
 
 export default function CartPage() {
   const router = useRouter();
@@ -34,7 +43,9 @@ export default function CartPage() {
   const [products, setProducts] = useState<CartProduct[]>([]);
   const [shops, setShops] = useState<CartShop[]>([]);
   const [county, setCounty] = useState("");
+  const [subCounty, setSubCounty] = useState("");
   const [town, setTown] = useState("");
+  const [transportRates, setTransportRates] = useState<TransportRate[]>([]);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -62,6 +73,15 @@ export default function CartPage() {
     const productRows = (productData ?? []) as CartProduct[];
     setProducts(productRows);
     if (productRows.length) {
+      const { data: rateData, error: rateError } = await supabase.from("product_transport_rates")
+        .select("id,product_id,county,sub_county,town,price_kes")
+        .in("product_id", productRows.map((product) => product.id));
+      if (rateError) throw rateError;
+      setTransportRates((rateData ?? []) as TransportRate[]);
+    } else {
+      setTransportRates([]);
+    }
+    if (productRows.length) {
       const { data: shopData, error: shopError } = await supabase.from("shops")
         .select("id,name,slug,building_name,floor_number,stall_number,whatsapp_number")
         .in("id", [...new Set(productRows.map((product) => product.shop_id))]);
@@ -70,11 +90,12 @@ export default function CartPage() {
     }
     if (userData.session?.user) {
       const { data: profile, error: profileError } = await supabase.from("profiles")
-        .select("delivery_county,delivery_town,privacy_consent_at")
+        .select("delivery_county,delivery_sub_county,delivery_town,privacy_consent_at")
         .eq("id", userData.session.user.id)
         .maybeSingle();
       if (profileError) throw profileError;
       setCounty(profile?.delivery_county ?? "");
+      setSubCounty(profile?.delivery_sub_county ?? "");
       setTown(profile?.delivery_town ?? "");
       setPrivacyAccepted(Boolean(profile?.privacy_consent_at));
     }
@@ -132,7 +153,7 @@ export default function CartPage() {
         router.push(`/login?next=${encodeURIComponent("/cart")}`);
         return;
       }
-      if (!county.trim() || !town.trim()) throw new Error("Enter your delivery county and town.");
+      if (!county.trim() || !subCounty.trim() || !town.trim()) throw new Error("Enter your delivery county, sub-county, and town.");
       if (!privacyAccepted) throw new Error("Accept the privacy and data handling notice before ordering.");
       if (lines.length === 0 || lines.some((line) => !productById.has(line.productId))) {
         throw new Error("Remove unavailable products before placing your order.");
@@ -142,6 +163,7 @@ export default function CartPage() {
       }
       const { error: profileError } = await supabase.from("profiles").update({
         delivery_county: county.trim(),
+        delivery_sub_county: subCounty.trim(),
         delivery_town: town.trim(),
         privacy_consent_at: new Date().toISOString(),
       }).eq("id", authData.session.user.id);
@@ -186,6 +208,12 @@ export default function CartPage() {
               {lines.map((line) => {
                 const product = productById.get(line.productId);
                 const shop = product ? shopById.get(product.shop_id) : null;
+                const ratesForProduct = transportRates.filter((rate) =>
+                  rate.product_id === line.productId
+                  && rate.county.toLocaleLowerCase() === county.trim().toLocaleLowerCase()
+                  && rate.sub_county.toLocaleLowerCase() === subCounty.trim().toLocaleLowerCase()
+                  && rate.town.toLocaleLowerCase() === town.trim().toLocaleLowerCase(),
+                );
                 if (!product || !shop) {
                   return (
                     <div key={line.productId} className="flex items-center justify-between border border-amber-200 bg-amber-50 p-4 text-sm">
@@ -200,7 +228,7 @@ export default function CartPage() {
                     <img src={product.images?.[0] ?? "/demo-products/sufuria-set.svg"} alt="" className="h-24 w-full object-cover sm:w-24" />
                     <div className="min-w-0">
                       <Link href={`/product/${product.id}`} className="font-semibold text-[#0B192C] hover:underline">{product.title}</Link>
-                      <p className="mt-1 text-sm text-slate-600">{shop.name} · {shop.building_name}, Floor {shop.floor_number}, Stall {shop.stall_number}</p>
+                              <p className="mt-1 text-sm text-slate-600">{shop.name} · {shop.building_name}, Floor {shop.floor_number}, Stall {shop.stall_number}</p>
                       <p className="mt-1 text-sm font-bold text-[#0B192C]">KES {Number(product.retail_price).toLocaleString()} each</p>
                       {!product.in_stock && <p className="mt-1 text-sm font-semibold text-red-700">Out of stock</p>}
                     </div>
@@ -210,10 +238,25 @@ export default function CartPage() {
                         <span className="min-w-8 text-center text-sm">{line.quantity}</span>
                         <button aria-label="Increase quantity" type="button" onClick={() => updateLine(product.id, { quantity: line.quantity + 1 })} className="p-2"><Plus className="h-4 w-4" /></button>
                       </div>
-                      <label className="text-xs text-slate-600">
-                        Transport (KES)
-                        <input type="number" min="0" step="1" value={line.transportPriceKes} onChange={(event) => updateLine(product.id, { transportPriceKes: Math.max(0, Number(event.target.value)) })} className="mt-1 w-full border border-slate-300 px-2 py-1 text-right text-sm" />
-                      </label>
+                      {ratesForProduct.length > 0 ? (
+                        <label className="text-xs text-slate-600">Transport route
+                          <select value={ratesForProduct.some((rate) => Number(rate.price_kes) === line.transportPriceKes) ? line.transportPriceKes : ""}
+                            onChange={(event) => updateLine(product.id, { transportPriceKes: Number(event.target.value) })}
+                            className="mt-1 w-full border border-slate-300 bg-white px-2 py-1 text-right text-sm">
+                            <option value="">Choose destination fee</option>
+                            {ratesForProduct.map((rate) => (
+                              <option key={rate.id} value={Number(rate.price_kes)}>
+                                {rate.county} · {rate.sub_county} · {rate.town} — KES {Number(rate.price_kes).toLocaleString()}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : (
+                        <label className="text-xs text-slate-600">
+                          Transport (KES)
+                          <input type="number" min="0" step="1" value={line.transportPriceKes} onChange={(event) => updateLine(product.id, { transportPriceKes: Math.max(0, Number(event.target.value)) })} className="mt-1 w-full border border-slate-300 px-2 py-1 text-right text-sm" />
+                        </label>
+                      )}
                       <button type="button" onClick={() => removeLine(product.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-red-700"><Trash2 className="h-3.5 w-3.5" /> Remove</button>
                     </div>
                   </article>
@@ -223,8 +266,9 @@ export default function CartPage() {
             <section className="mt-6 border border-slate-200 bg-white p-5">
               <h2 className="font-bold text-[#0B192C]">Delivery details</h2>
               <p className="mt-1 text-sm text-slate-600">Your county and town help sellers coordinate parcel dispatch.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <label className="text-sm font-medium">County<input required value={county} onChange={(event) => setCounty(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" /></label>
+                <label className="text-sm font-medium">Sub-county<input required value={subCounty} onChange={(event) => setSubCounty(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" /></label>
                 <label className="text-sm font-medium">Town<input required value={town} onChange={(event) => setTown(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" /></label>
               </div>
               <label className="mt-4 flex items-start gap-3 text-xs leading-5 text-slate-600">
@@ -241,6 +285,7 @@ export default function CartPage() {
             </section>
           </>
         )}
+        <BuyerOrders embedded />
       </div>
     </main>
   );

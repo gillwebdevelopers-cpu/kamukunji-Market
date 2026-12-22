@@ -15,7 +15,6 @@ import type { User } from "@supabase/supabase-js";
 import {
   Film,
   Home,
-  LayoutDashboard,
   LogIn,
   MapPin,
   MessageCircle,
@@ -149,6 +148,14 @@ function AccountLinks({
             Edit storefront, products &amp; ads
           </Link>
         </section>
+        <Link
+          href="/account"
+          onClick={onNavigate}
+          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+        >
+          <UserRound aria-hidden="true" className="h-4 w-4" />
+          My account
+        </Link>
         {error && <p role="status" className="px-3 py-2 text-xs text-red-700">{error}</p>}
       </>
     );
@@ -174,11 +181,11 @@ function AccountLinks({
       </Link>
       <p className="truncate px-3 py-2 text-xs text-slate-500">{account.email}</p>
       <Link
-        href="/dashboard"
+        href="/account"
         onClick={onNavigate}
         className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
       >
-        <LayoutDashboard aria-hidden="true" className="h-4 w-4" />
+        <UserRound aria-hidden="true" className="h-4 w-4" />
         My account
       </Link>
       {error && <p role="status" className="px-3 py-2 text-xs text-red-700">{error}</p>}
@@ -203,14 +210,21 @@ function KamukunjiLogo() {
           strokeLinejoin="round"
         />
         <path d="M14 20h28v4H14z" fill="#F59E0B" />
-        <path d="M16 24h24v2H16z" fill="#fff" opacity=".92" />
-        <path d="M18 29h8v8h-8zM31 29h7v8h-7z" fill="none" stroke="#fff" strokeWidth="2" />
+        <path d="M16 24h24v2H16z" fill="#fff" />
+        <path d="M18 27h20v14H18z" fill="#fff" />
+        <path d="M18 30h20m-20 3h20m-20 3h20m-20 3h20" stroke="#94A3B8" strokeWidth="1.2" />
         <path d="M13 18h30M21 15v3m14-3v3" stroke="#F59E0B" strokeWidth="2" strokeLinecap="square" />
-        <path d="M18 29v12m0-7 11-8m-9 9 10 6" stroke="#fff" strokeWidth="3.2" strokeLinecap="square" strokeLinejoin="miter" />
-        <path d="m27 40 6 1-4-5z" fill="#F59E0B" />
+        <path d="M22 29v11m0-5.5 10-10m-10 10 10 5.5" stroke="#1D4ED8" strokeWidth="3.4" strokeLinecap="square" strokeLinejoin="miter" />
       </svg>
       <span className="leading-none">
-        <span className="block text-base font-black tracking-[0.14em] text-white sm:text-xl">
+        <span
+          className="block text-base font-black tracking-wider text-white sm:text-xl"
+          style={{
+            color: "#FFFFFF",
+            WebkitTextStroke: "0.7px #F59E0B",
+            textShadow: "2px 2px 0 #1D4ED8, -1px -1px 0 #F59E0B",
+          }}
+        >
           KAMUKUNJI
         </span>
       </span>
@@ -297,7 +311,8 @@ function NavbarContent() {
     if (query) recordMarketInterest("searches", query);
     setFiltersOpen(false);
     setAccountMenuOpen(false);
-    router.push(query ? `/?q=${encodeURIComponent(query)}` : "/");
+    const searchPath = pathname.startsWith("/shops") ? "/shops" : pathname.startsWith("/map") ? "/map" : "/";
+    router.push(query ? `${searchPath}?q=${encodeURIComponent(query)}` : searchPath);
   }
 
   function toggleFilters() {
@@ -334,7 +349,7 @@ function NavbarContent() {
               className="order-3 col-span-2 flex min-w-0 gap-2 lg:order-2 lg:col-span-1"
             >
               <label htmlFor="global-market-search" className="sr-only">
-                Search products and shops
+                Search products, stalls, videos, and hashtags
               </label>
               <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-white px-4 py-2.5 text-slate-900">
                 <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-500" />
@@ -345,7 +360,7 @@ function NavbarContent() {
                   onChange={(event) => {
                     setSearchQuery(event.target.value);
                   }}
-                  placeholder="Search products or stalls"
+                  placeholder="Search products, stalls, videos or #hashtags"
                   className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
                 />
               </div>

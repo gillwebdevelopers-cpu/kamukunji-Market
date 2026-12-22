@@ -5,8 +5,16 @@ import { Bookmark, Heart, MessageSquare, Share2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { recordMarketInterest } from "@/lib/interest";
+import { recordProductInteraction } from "@/lib/interactions";
 
-type Summary = { like_count: number; view_count: number; comment_count: number; follow_count: number };
+type Summary = {
+  like_count: number;
+  view_count: number;
+  comment_count: number;
+  follow_count: number;
+  share_count: number;
+  favorite_count: number;
+};
 
 export default function EngagementButtons({
   productId,
@@ -26,6 +34,7 @@ export default function EngagementButtons({
   const [saved, setSaved] = useState(false);
   const [summary, setSummary] = useState<Summary>({
     like_count: 0, view_count: 0, comment_count: 0, follow_count: 0,
+    share_count: 0, favorite_count: 0,
   });
   const [error, setError] = useState("");
 
@@ -33,7 +42,7 @@ export default function EngagementButtons({
     let active = true;
     async function load() {
       const { data: summaryData, error: summaryError } = await supabase.from("product_engagement_summaries")
-        .select("like_count,view_count,comment_count,follow_count").eq("product_id", productId).maybeSingle();
+      .select("like_count,view_count,comment_count,follow_count,share_count,favorite_count").eq("product_id", productId).maybeSingle();
       if (summaryError) throw summaryError;
       const { data: authData, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
@@ -51,7 +60,10 @@ export default function EngagementButtons({
         isSaved = Boolean(saveRow);
       }
       if (active) {
-        setSummary((summaryData as Summary | null) ?? { like_count: 0, view_count: 0, comment_count: 0, follow_count: 0 });
+        setSummary((summaryData as Summary | null) ?? {
+          like_count: 0, view_count: 0, comment_count: 0, follow_count: 0,
+          share_count: 0, favorite_count: 0,
+        });
         setLiked(isLiked);
         setSaved(isSaved);
       }
@@ -85,9 +97,23 @@ export default function EngagementButtons({
     if (kind === "like") {
       setLiked(!active);
       setSummary((current) => ({ ...current, like_count: Math.max(0, current.like_count + (active ? -1 : 1)) }));
-      if (!active) recordMarketInterest("likedCategories", category);
+      if (!active) {
+        recordMarketInterest("likedCategories", category);
+        void recordProductInteraction(productId, "like").catch((interactionError: unknown) =>
+          setError(interactionError instanceof Error ? interactionError.message : "Could not record this like."),
+        );
+      }
     } else {
       setSaved(!active);
+      setSummary((current) => ({
+        ...current,
+        favorite_count: Math.max(0, current.favorite_count + (active ? -1 : 1)),
+      }));
+      if (!active) {
+        void recordProductInteraction(productId, "favorite").catch((interactionError: unknown) =>
+          setError(interactionError instanceof Error ? interactionError.message : "Could not record this favorite."),
+        );
+      }
     }
   }
 
@@ -110,6 +136,8 @@ export default function EngagementButtons({
         await navigator.clipboard.writeText(url);
         setError("Product link copied.");
       }
+      setSummary((current) => ({ ...current, share_count: current.share_count + 1 }));
+      await recordProductInteraction(productId, "share");
     } catch (shareError) {
       if (shareError instanceof Error && shareError.name !== "AbortError") setError(shareError.message);
     }
@@ -131,10 +159,10 @@ export default function EngagementButtons({
           <MessageSquare aria-hidden="true" className="h-5 w-5" />{vertical ? <span>{summary.comment_count}</span> : <>{compact ? "Comment" : ""} {summary.comment_count}</>}
         </button>
         <button type="button" onClick={() => void toggle("save")} className={buttonClass} aria-label={saved ? "Unsave product" : "Save product"}>
-          <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-amber-300 text-amber-300" : ""}`} />{vertical ? <span>{saved ? "Saved" : "Save"}</span> : compact ? (saved ? "Saved" : "Save") : ""}
+          <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-amber-300 text-amber-300" : ""}`} />{vertical ? <span>{summary.favorite_count}</span> : compact ? (saved ? "Saved" : "Save") : summary.favorite_count}
         </button>
         <button type="button" onClick={() => void share()} className={buttonClass} aria-label="Share product">
-          <Share2 aria-hidden="true" className="h-5 w-5" />{vertical ? <span>Share</span> : "Share"}
+          <Share2 aria-hidden="true" className="h-5 w-5" />{vertical ? <span>{summary.share_count}</span> : `Share ${summary.share_count}`}
         </button>
       </div>
       {error && <p role="status" className={`mt-1 text-xs ${compact ? "text-white/80" : "text-slate-600"}`}>{error}</p>}

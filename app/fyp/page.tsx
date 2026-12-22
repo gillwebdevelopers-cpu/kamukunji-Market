@@ -4,16 +4,16 @@ import FypFeed from "@/components/FypFeed";
 async function FypContent({
   searchParams,
 }: {
-  searchParams: Promise<{ videoId?: string }>;
+  searchParams: Promise<{ videoId?: string; q?: string }>;
 }) {
-  const { videoId } = await searchParams;
-  return <FypFeed videoId={videoId} />;
+  const { videoId, q } = await searchParams;
+  return <FypFeed videoId={videoId} query={q} />;
 }
 
 export default function FypPage({
   searchParams,
 }: {
-  searchParams: Promise<{ videoId?: string }>;
+  searchParams: Promise<{ videoId?: string; q?: string }>;
 }) {
   return (
     <Suspense

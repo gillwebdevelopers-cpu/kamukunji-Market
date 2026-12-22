@@ -11,11 +11,13 @@ export default function FollowShopButton({
   shopSlug,
   compact = false,
   iconOnly = false,
+  avatarUrl = null,
 }: {
   shopId: string;
   shopSlug: string;
   compact?: boolean;
   iconOnly?: boolean;
+  avatarUrl?: string | null;
 }) {
   const router = useRouter();
   const [following, setFollowing] = useState(false);
@@ -80,12 +82,22 @@ export default function FollowShopButton({
         title={iconOnly ? (following ? "Following" : "Follow") : undefined}
         className={`font-semibold text-[#0B192C] disabled:opacity-50 ${
           iconOnly
-            ? "flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white shadow backdrop-blur hover:bg-black/70"
-            : `border border-[#0B192C] hover:bg-slate-100 ${compact ? "px-2.5 py-1 text-xs" : "px-3 py-2 text-sm"}`
+            ? "relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#0B192C] text-white shadow-lg"
+            : compact
+              ? "rounded-md border-2 border-[#F59E0B] bg-[#F59E0B] px-4 py-2 text-sm font-black text-[#0B192C] shadow hover:bg-amber-300"
+              : "border border-[#0B192C] px-3 py-2 text-sm hover:bg-slate-100"
         }`}
       >
         {iconOnly ? (
-          <UserRoundPlus aria-hidden="true" className={`h-5 w-5 ${following ? "text-amber-300" : ""}`} />
+          <>
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
+            ) : <span aria-hidden="true" className="font-black">{shopSlug.slice(0, 1).toUpperCase()}</span>}
+            <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#F59E0B] text-[#0B192C]">
+              <UserRoundPlus aria-hidden="true" className="h-3 w-3" />
+            </span>
+          </>
         ) : busy ? "…" : following ? "Following" : "Follow"}
       </button>
       {error && <span role="alert" className="ml-2 text-xs text-red-700">{error}</span>}

@@ -24,96 +24,156 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData.user) {
-    return Response.json({ error: "Sign in to configure shop payouts." }, { status: 401 });
+    return Response.json({ error: "Sign in to review payout details." }, { status: 401 });
+  }
+  if (authData.user.email?.trim().toLowerCase() !== "gillwebdevelopers@gmail.com") {
+    return Response.json({ error: "Only the Super Admin can create payout accounts." }, { status: 403 });
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", authData.user.id)
+    .maybeSingle();
+  if (profileError) {
+    return Response.json({ error: profileError.message }, { status: 500 });
+  }
+  if (profile?.role !== "super_admin") {
+    return Response.json({ error: "Only the Super Admin can create payout accounts." }, { status: 403 });
   }
 
   let input: unknown;
   try {
     input = await request.json();
   } catch {
-    return Response.json({ error: "Send valid JSON payout details." }, { status: 400 });
+    return Response.json({ error: "Send valid JSON with the shop ID." }, { status: 400 });
   }
-  if (!input || typeof input !== "object") {
-    return Response.json({ error: "Send valid payout details." }, { status: 400 });
-  }
-
-  const body = input as Record<string, unknown>;
-  const settlementBank =
-    typeof body.settlementBank === "string" ? body.settlementBank.trim() : "";
-  const accountNumber =
-    typeof body.accountNumber === "string" ? body.accountNumber.replace(/[\s-]/g, "") : "";
-  if (!/^[A-Za-z0-9_-]{2,40}$/.test(settlementBank)) {
-    return Response.json({ error: "Enter a valid Paystack settlement bank or M-Pesa code." }, { status: 400 });
-  }
-  if (!/^\+?[0-9]{6,20}$/.test(accountNumber)) {
-    return Response.json({ error: "Enter a valid M-Pesa number or account number." }, { status: 400 });
-  }
-  if (!authData.user.email) {
-    return Response.json({ error: "Add an email address to your account before configuring payouts." }, { status: 400 });
-  }
-
-  const [{ data: profile, error: profileError }, { data: shop, error: shopError }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("role,full_name,phone_number")
-        .eq("id", authData.user.id)
-        .maybeSingle(),
-      supabase
-        .from("shops")
-        .select("id,name,slug,paystack_subaccount_code")
-        .eq("owner_id", authData.user.id)
-        .limit(1)
-        .maybeSingle(),
-    ]);
-  if (profileError) {
-    return Response.json({ error: profileError.message }, { status: 500 });
-  }
-  if (shopError) {
-    return Response.json({ error: shopError.message }, { status: 500 });
-  }
-  if (!profile || !["buyer_seller", "super_admin"].includes(profile.role)) {
-    return Response.json({ error: "A seller account is required to configure payouts." }, { status: 403 });
-  }
-  if (!shop) {
-    return Response.json({ error: "Create a storefront before configuring payouts." }, { status: 404 });
-  }
-  if (shop.paystack_subaccount_code) {
-    return Response.json({ error: "A Paystack payout account is already linked to this shop." }, { status: 409 });
+  const shopId = input && typeof input === "object" && "shopId" in input
+    ? (input as { shopId?: unknown }).shopId
+    : null;
+  if (typeof shopId !== "string" || !/^[0-9a-f-]{36}$/i.test(shopId)) {
+    return Response.json({ error: "Enter a valid shop ID." }, { status: 400 });
   }
 
   const admin = createAdminClient();
+  const [{ data: shop, error: shopError }, { data: payout, error: payoutError }] = await Promise.all([
+    admin.from("shops")
+      .select("id,name,slug,owner_id,paystack_subaccount_code")
+      .eq("id", shopId)
+      .maybeSingle(),
+    admin.from("shop_payout_details")
+      .select("method,account,settlement_bank,status")
+      .eq("shop_id", shopId)
+      .maybeSingle(),
+  ]);
+  if (shopError) {
+    return Response.json({ error: shopError.message }, { status: 500 });
+  }
+  if (payoutError) {
+    return Response.json({ error: payoutError.message }, { status: 500 });
+  }
+  if (!shop || !payout) {
+    return Response.json({ error: "Payout details were not found for this shop." }, { status: 404 });
+  }
+  if (shop.paystack_subaccount_code || payout.status === "approved") {
+    return Response.json({ error: "A payout account is already linked to this shop." }, { status: 409 });
+  }
+  if (payout.status !== "pending") {
+    return Response.json({ error: "Only payout details awaiting approval can be processed." }, { status: 409 });
+  }
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(payout.settlement_bank)) {
+    return Response.json({ error: "The payout details need a valid Paystack settlement bank/provider code." }, { status: 400 });
+  }
+  const accountNumber = payout.account.replace(/[\s-]/g, "");
+  if (!/^\+?[0-9]{6,20}$/.test(accountNumber)) {
+    return Response.json({ error: "The payout details need a valid account or mobile number." }, { status: 400 });
+  }
+
+  const { data: claimedPayout, error: claimError } = await admin
+    .from("shop_payout_details")
+    .update({ status: "processing", updated_at: new Date().toISOString() })
+    .eq("shop_id", shop.id)
+    .eq("status", "pending")
+    .select("shop_id")
+    .maybeSingle();
+  if (claimError) {
+    return Response.json({ error: claimError.message }, { status: 500 });
+  }
+  if (!claimedPayout) {
+    return Response.json({ error: "These payout details are already being processed." }, { status: 409 });
+  }
+
+  const [{ data: ownerProfile, error: ownerProfileError }, { data: ownerAuth, error: ownerAuthError }] =
+    await Promise.all([
+      admin.from("profiles").select("full_name,phone_number").eq("id", shop.owner_id).maybeSingle(),
+      admin.auth.admin.getUserById(shop.owner_id),
+    ]);
+  if (ownerProfileError || ownerAuthError || !ownerAuth.user?.email) {
+    await admin.from("shop_payout_details")
+      .update({ status: "pending", updated_at: new Date().toISOString() })
+      .eq("shop_id", shop.id)
+      .eq("status", "processing");
+    const error = ownerProfileError ?? ownerAuthError;
+    return Response.json(
+      { error: error?.message ?? "The shop owner needs a valid email address." },
+      { status: 400 },
+    );
+  }
+
   let subaccount: SubaccountResult;
   try {
     subaccount = await paystackRequest<SubaccountResult>("/subaccount", {
       method: "POST",
       body: {
         business_name: shop.name,
-        settlement_bank: settlementBank,
+        settlement_bank: payout.settlement_bank,
         account_number: accountNumber,
         percentage_charge: 100,
         description: `Payouts for Kamukunji shop ${shop.slug}`,
-        primary_contact_email: authData.user.email,
-        primary_contact_name: profile.full_name || shop.name,
-        primary_contact_phone: profile.phone_number || undefined,
+        primary_contact_email: ownerAuth.user.email,
+        primary_contact_name: ownerProfile?.full_name || shop.name,
+        primary_contact_phone: ownerProfile?.phone_number || undefined,
         currency: "KES",
       },
     });
   } catch (requestError) {
+    await admin.from("shop_payout_details")
+      .update({ status: "pending", updated_at: new Date().toISOString() })
+      .eq("shop_id", shop.id)
+      .eq("status", "processing");
     return Response.json({ error: errorMessage(requestError) }, { status: 502 });
   }
   if (!subaccount.subaccount_code) {
+    await admin.from("shop_payout_details")
+      .update({ status: "pending", updated_at: new Date().toISOString() })
+      .eq("shop_id", shop.id)
+      .eq("status", "processing");
     return Response.json({ error: "Paystack did not return a subaccount code." }, { status: 502 });
   }
 
-  const { error: saveError } = await admin
+  const { data: savedShop, error: saveShopError } = await admin
     .from("shops")
     .update({ paystack_subaccount_code: subaccount.subaccount_code })
-    .eq("id", shop.id);
-  if (saveError) {
-    console.error("Could not save Paystack subaccount code:", saveError.message);
+    .eq("id", shop.id)
+    .is("paystack_subaccount_code", null)
+    .select("id")
+    .maybeSingle();
+  if (saveShopError || !savedShop) {
+    console.error("Could not save Paystack subaccount code:", saveShopError?.message ?? "No shop row was updated.");
     return Response.json(
       { error: "Paystack created the subaccount, but it could not be linked to this shop. Contact support." },
+      { status: 500 },
+    );
+  }
+  const { error: approveError } = await admin
+    .from("shop_payout_details")
+    .update({ status: "approved", updated_at: new Date().toISOString() })
+    .eq("shop_id", shop.id)
+    .eq("status", "processing");
+  if (approveError) {
+    console.error("Could not approve payout details:", approveError.message);
+    return Response.json(
+      { error: "The payout account was linked, but its approval status could not be saved." },
       { status: 500 },
     );
   }

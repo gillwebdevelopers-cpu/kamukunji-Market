@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BadgeCheck, MapPin, Star } from "lucide-react";
+import { BadgeCheck, Copy, Download, MapPin, Star } from "lucide-react";
+import QRCode from "qrcode";
 import { supabase } from "@/lib/supabase";
 import { getKenyaWhatsAppUrl } from "@/lib/whatsapp";
 import ReviewSection from "@/components/ReviewSection";
@@ -41,13 +42,24 @@ type Product = {
   wholesale_price: number;
   minimum_order_quantity: number;
   images: string[] | null;
-  verification_video_url: string | null;
-  is_fyp_post: boolean;
   verification_status: string;
   in_stock: boolean;
 };
 
 type Rating = { average: number; count: number };
+type SocialSummary = {
+  follower_count: number;
+  following_count: number;
+  total_like_count: number;
+};
+type EngagementSummary = {
+  product_id: string;
+  like_count: number;
+  share_count: number;
+  favorite_count: number;
+  comment_count: number;
+};
+type StorefrontVideoPost = { id: string; product_id: string; video_url: string; created_at: string };
 type ProductRatingRow = {
   target_id: string;
   average_rating: number;
@@ -63,13 +75,49 @@ export default function PublicStorefront({ slug }: { slug: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [rating, setRating] = useState<Rating | null>(null);
   const [productRatings, setProductRatings] = useState<Record<string, Rating>>({});
+  const [engagement, setEngagement] = useState<Record<string, EngagementSummary>>({});
+  const [publicVideoPosts, setPublicVideoPosts] = useState<StorefrontVideoPost[]>([]);
+  const [publicVideoPost, setPublicVideoPost] = useState<StorefrontVideoPost | null>(null);
+  const [social, setSocial] = useState<SocialSummary>({
+    follower_count: 0,
+    following_count: 0,
+    total_like_count: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
   const [error, setError] = useState("");
+  const [counterError, setCounterError] = useState("");
+  const [linkNotice, setLinkNotice] = useState("");
 
   useEffect(() => {
     let active = true;
     let channel: ReturnType<typeof supabase.channel> | undefined;
+    let counterTimer: number | undefined;
+
+    async function refreshCounters(shopId: string, productIds: string[]) {
+      const [{ data: socialData, error: socialError }, { data: engagementData, error: engagementError }] =
+        await Promise.all([
+          supabase.from("shop_social_summaries")
+            .select("follower_count,following_count,total_like_count").eq("shop_id", shopId).maybeSingle(),
+          productIds.length
+            ? supabase.from("product_engagement_summaries")
+              .select("product_id,like_count,share_count,favorite_count,comment_count")
+              .in("product_id", productIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+      if (socialError) throw socialError;
+      if (engagementError) throw engagementError;
+      if (!active) return;
+      setSocial({
+        follower_count: Number(socialData?.follower_count ?? 0),
+        following_count: Number(socialData?.following_count ?? 0),
+        total_like_count: Number(socialData?.total_like_count ?? 0),
+      });
+      setEngagement(Object.fromEntries(
+        ((engagementData ?? []) as EngagementSummary[]).map((row) => [row.product_id, row]),
+      ));
+      setCounterError("");
+    }
 
     async function loadShop() {
       const { data, error: queryError } = await supabase
@@ -95,13 +143,14 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       const productsQuery = supabase
         .from("products")
         .select(
-          "id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,verification_video_url,is_fyp_post,verification_status,in_stock",
+          "id,title,category,retail_price,wholesale_price,minimum_order_quantity,images,verification_status,in_stock",
         )
         .eq("shop_id", data.id)
         .order("created_at", { ascending: false });
       const [
         { data: productData, error: productError },
         { data: ratingData, error: ratingError },
+        { data: socialData, error: socialError },
       ] = await Promise.all([
         ownerView
           ? productsQuery
@@ -111,9 +160,15 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           .select("average_rating,review_count")
           .eq("target_id", data.id)
           .maybeSingle(),
+        supabase
+          .from("shop_social_summaries")
+          .select("follower_count,following_count,total_like_count")
+          .eq("shop_id", data.id)
+          .maybeSingle(),
       ]);
       if (productError) throw productError;
       if (ratingError) throw ratingError;
+      if (socialError) throw socialError;
       const visibleProducts = (productData ?? []) as Product[];
       const { data: productRatingData, error: productRatingError } = visibleProducts.length
         ? await supabase
@@ -122,8 +177,22 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           .in("target_id", visibleProducts.map((product) => product.id))
         : { data: [], error: null };
       if (productRatingError) throw productRatingError;
+      const { data: videoPostData, error: videoPostError } = await supabase.from("video_posts")
+        .select("id,product_id,video_url,created_at").eq("shop_id", data.id).eq("status", "published")
+        .order("created_at", { ascending: false });
+      if (videoPostError) throw videoPostError;
+      const { data: engagementData, error: engagementError } = visibleProducts.length
+        ? await supabase
+          .from("product_engagement_summaries")
+          .select("product_id,like_count,share_count,favorite_count,comment_count")
+          .in("product_id", visibleProducts.map((product) => product.id))
+        : { data: [], error: null };
+      if (engagementError) throw engagementError;
       if (!active) return;
       setProducts(visibleProducts);
+      const publishedPosts = (videoPostData ?? []) as StorefrontVideoPost[];
+      setPublicVideoPosts(publishedPosts);
+      setPublicVideoPost(publishedPosts[0] ?? null);
       setProductRatings(Object.fromEntries(
         ((productRatingData ?? []) as ProductRatingRow[]).map((row) => [
           row.target_id,
@@ -134,6 +203,14 @@ export default function PublicStorefront({ slug }: { slug: string }) {
         average: Number(ratingData.average_rating),
         count: Number(ratingData.review_count),
       } : null);
+      setSocial({
+        follower_count: Number(socialData?.follower_count ?? 0),
+        following_count: Number(socialData?.following_count ?? 0),
+        total_like_count: Number(socialData?.total_like_count ?? 0),
+      });
+      setEngagement(Object.fromEntries(
+        ((engagementData ?? []) as EngagementSummary[]).map((row) => [row.product_id, row]),
+      ));
 
       channel = supabase
         .channel(`public-shop-${data.id}`)
@@ -177,6 +254,11 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           },
         )
         .subscribe();
+      counterTimer = window.setInterval(() => {
+        void refreshCounters(data.id, visibleProducts.map((product) => product.id)).catch((counterError: unknown) => {
+          if (active) setCounterError(counterError instanceof Error ? counterError.message : "Could not refresh storefront activity.");
+        });
+      }, 15000);
       setLoading(false);
     }
 
@@ -190,6 +272,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
     return () => {
       active = false;
       if (channel) void supabase.removeChannel(channel);
+      if (counterTimer) window.clearInterval(counterTimer);
     };
   }, [slug]);
 
@@ -224,20 +307,53 @@ export default function PublicStorefront({ slug }: { slug: string }) {
   const textColor = isColor(shop.theme_config?.textColor, "#0B192C");
   const whatsAppUrl = getKenyaWhatsAppUrl(shop.whatsapp_number);
   const fypVideoProduct = products.find(
-    (product) => product.is_fyp_post && Boolean(product.verification_video_url),
+    (product) => product.id === publicVideoPost?.product_id,
   );
-  const featureProduct = fypVideoProduct
-    ?? products.find((product) => Boolean(product.verification_video_url))
-    ?? products[0];
-  const featureVideoUrl = fypVideoProduct?.verification_video_url
-    ?? featureProduct?.verification_video_url;
+  const featureProduct = fypVideoProduct ?? products[0];
+  const featureVideoUrl = publicVideoPost?.video_url;
   const categories = [...new Set(products.map((product) => product.category))].slice(0, 5);
   const locationHref = `/map?shopId=${encodeURIComponent(shop.id)}&directions=1`;
   const banner = shop.hero_banner_url;
+  const mostLikedVideo = [...publicVideoPosts].sort((left, right) =>
+    (engagement[right.product_id]?.like_count ?? 0) - (engagement[left.product_id]?.like_count ?? 0),
+  )[0];
+
+  async function copyShopLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkNotice("Shop link copied.");
+    } catch (copyError) {
+      setLinkNotice(copyError instanceof Error ? copyError.message : "Could not copy the shop link.");
+    }
+  }
+
+  async function downloadQrCode() {
+    if (!shop) return;
+    try {
+      const dataUrl = await QRCode.toDataURL(window.location.href, {
+        errorCorrectionLevel: "M",
+        margin: 2,
+        width: 512,
+        color: { dark: "#0B192C", light: "#FFFFFF" },
+      });
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `${shop.slug}-qr.png`;
+      link.click();
+      setLinkNotice("Shop QR code downloaded.");
+    } catch (qrError) {
+      setLinkNotice(qrError instanceof Error ? qrError.message : "Could not generate the shop QR code.");
+    }
+  }
 
   return (
     <main className="min-h-screen px-3 py-4 pb-24 sm:px-6" style={{ backgroundColor: background, color: textColor }}>
       <div className="mx-auto max-w-6xl">
+        {counterError && (
+          <p role="status" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Live counters could not refresh: {counterError}
+          </p>
+        )}
         <section
           className="relative grid min-h-[22rem] grid-cols-[minmax(0,1.1fr)_minmax(8.5rem,0.8fr)] overflow-hidden rounded-lg md:min-h-[36rem] md:grid-cols-[minmax(0,1fr)_minmax(19rem,0.78fr)]"
           style={{ backgroundColor: background }}
@@ -287,7 +403,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
             </div>
             <p className="flex items-start gap-1 text-[10px] font-semibold leading-4 text-white drop-shadow sm:text-sm">
               <MapPin aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
+              <span>{shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
             </p>
             <div className="flex flex-wrap gap-1">
               {categories.map((category) => (
@@ -296,20 +412,45 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                 </span>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
-              <a href="#featured-products" className="rounded-md bg-white px-2 py-2 text-center text-[10px] font-bold text-slate-900 sm:px-4 sm:text-sm">
-                Explore
-              </a>
-              {whatsAppUrl && (
-                <a href={whatsAppUrl} target="_blank" rel="noreferrer" className="rounded-md bg-emerald-700 px-2 py-2 text-center text-[10px] font-bold text-white sm:px-4 sm:text-sm">
-                  WhatsApp
+            {!isOwner && (
+              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                <a href="#featured-products" className="rounded-md bg-white px-2 py-2 text-center text-[10px] font-bold text-slate-900 sm:px-4 sm:text-sm">
+                  Explore
                 </a>
-              )}
-              <Link href={locationHref} className="col-span-2 rounded-md border border-white/80 bg-black/20 px-2 py-2 text-center text-[10px] font-bold text-white sm:col-span-1 sm:px-4 sm:text-sm">
-                Get Location
-              </Link>
-              <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
-            </div>
+                {whatsAppUrl && (
+                  <a href={whatsAppUrl} target="_blank" rel="noreferrer" className="rounded-md bg-emerald-700 px-2 py-2 text-center text-[10px] font-bold text-white sm:px-4 sm:text-sm">
+                    WhatsApp
+                  </a>
+                )}
+                <Link href={locationHref} className="col-span-2 rounded-md border border-white/80 bg-black/20 px-2 py-2 text-center text-[10px] font-bold text-white sm:col-span-1 sm:px-4 sm:text-sm">
+                  Get Location
+                </Link>
+                <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
+              </div>
+            )}
+            {isOwner && (
+              <div className="rounded-lg border border-white/30 bg-black/40 p-3 text-white">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <p className="text-xs"><strong className="block text-base">{social.follower_count}</strong>Followers</p>
+                  <p className="text-xs"><strong className="block text-base">{social.following_count}</strong>Following</p>
+                  <p className="text-xs"><strong className="block text-base">{social.total_like_count}</strong>Total likes</p>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => void copyShopLink()} className="inline-flex items-center gap-1 rounded bg-white px-3 py-2 text-xs font-bold text-[#0B192C]">
+                    <Copy className="h-3.5 w-3.5" /> Copy Link
+                  </button>
+                  <button type="button" onClick={() => void downloadQrCode()} className="inline-flex items-center gap-1 rounded bg-amber-400 px-3 py-2 text-xs font-bold text-[#0B192C]">
+                    <Download className="h-3.5 w-3.5" /> Download QR
+                  </button>
+                </div>
+                {linkNotice && <p role="status" className="mt-2 text-xs">{linkNotice}</p>}
+                {mostLikedVideo && (
+                  <p className="mt-2 inline-flex rounded-full bg-amber-300 px-2 py-1 text-[10px] font-black text-[#0B192C]">
+                    Most Liked Video · {engagement[mostLikedVideo.product_id]?.like_count ?? 0} likes
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="relative z-10 flex items-center justify-center p-2 sm:p-5 md:p-8">
@@ -345,9 +486,17 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                     View product
                   </Link>
                   {fypVideoProduct && (
-                    <Link href={`/fyp?videoId=${fypVideoProduct.id}`} className="mt-1 block text-center text-[9px] font-semibold text-white underline sm:text-xs">
-                      Watch in FYP
-                    </Link>
+                    <>
+                      <p className="mt-2 flex flex-wrap justify-center gap-x-2 text-[9px] font-semibold text-white sm:text-xs">
+                        <span>♥ {engagement[fypVideoProduct.id]?.like_count ?? 0}</span>
+                        <span>↗ {engagement[fypVideoProduct.id]?.share_count ?? 0}</span>
+                        <span>★ {engagement[fypVideoProduct.id]?.favorite_count ?? 0}</span>
+                        <span>▤ {engagement[fypVideoProduct.id]?.comment_count ?? 0}</span>
+                      </p>
+                      <Link href={`/fyp?videoId=${fypVideoProduct.id}`} className="mt-1 block text-center text-[9px] font-semibold text-white underline sm:text-xs">
+                        Watch in FYP
+                      </Link>
+                    </>
                   )}
                 </div>
               </article>
@@ -404,6 +553,10 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                         {productRating ? `${productRating.average.toFixed(1)} (${productRating.count})` : "No ratings yet"}
                       </p>
                       <p className="mt-1 text-[10px] text-slate-500">{product.category}</p>
+                      <p className="mt-1 flex items-start gap-1 text-[10px] text-slate-500">
+                        <MapPin aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>{shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</span>
+                      </p>
                       <p className="mt-2 text-sm font-bold text-emerald-800 sm:text-base">
                         KES {Number(product.retail_price).toLocaleString()}
                       </p>
@@ -417,9 +570,11 @@ export default function PublicStorefront({ slug }: { slug: string }) {
           )}
         </section>
 
-        <div className="mt-5">
-          <ReviewSection key={shop.id} target="shop" targetId={shop.id} />
-        </div>
+        {!isOwner && (
+          <div className="mt-5">
+            <ReviewSection key={shop.id} target="shop" targetId={shop.id} />
+          </div>
+        )}
       </div>
       {isOwner && (
         <Link

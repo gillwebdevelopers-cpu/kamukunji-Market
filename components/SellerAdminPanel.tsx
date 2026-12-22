@@ -27,10 +27,17 @@ type StoreAd = {
   max_cpc_kes: number;
   daily_budget_kes: number;
   search_keywords: string[];
+  featured_product_ids: string[];
   is_active: boolean;
   daily_spend_kes: number;
   spend_day: string;
   click_count: number;
+};
+type FeaturedProduct = {
+  id: string;
+  title: string;
+  retail_price: number;
+  images: string[] | null;
 };
 
 type Shipment = {
@@ -78,6 +85,7 @@ export default function SellerAdminPanel({
     id: string;
     name: string;
     slug: string;
+    street: string;
     building_name: string;
     floor_number: string;
     stall_number: string;
@@ -88,6 +96,7 @@ export default function SellerAdminPanel({
     backgroundColor: string;
     textColor: string;
     heroBannerUrl: string;
+    storefrontImageUrl: string;
     logoUrl: string;
   };
 }) {
@@ -99,6 +108,9 @@ export default function SellerAdminPanel({
   const [maxCpc, setMaxCpc] = useState("10");
   const [dailyBudget, setDailyBudget] = useState("500");
   const [keywords, setKeywords] = useState("");
+  const [featuredProductIds, setFeaturedProductIds] = useState<string[]>([]);
+  const [products, setProducts] = useState<FeaturedProduct[]>([]);
+  const [featureVideoUrl, setFeatureVideoUrl] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,10 +118,25 @@ export default function SellerAdminPanel({
   useEffect(() => {
     let active = true;
     async function loadPanel() {
-      const { data: adData, error: adError } = await supabase.from("store_ads")
-        .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,is_active,daily_spend_kes,spend_day,click_count")
-        .eq("shop_id", shop.id).order("created_at", { ascending: false });
+      const [
+        { data: adData, error: adError },
+        { data: productData, error: productError },
+        { data: videoData, error: videoError },
+      ] = await Promise.all([
+        supabase.from("store_ads")
+          .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,featured_product_ids,is_active,daily_spend_kes,spend_day,click_count")
+          .eq("shop_id", shop.id).order("created_at", { ascending: false }),
+        supabase.from("products").select("id,title,retail_price,images")
+          .eq("shop_id", shop.id).eq("verification_status", "approved")
+          .order("created_at", { ascending: false }),
+        supabase.from("video_posts").select("video_url").eq("shop_id", shop.id)
+          .eq("status", "published").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
       if (adError) throw adError;
+      if (productError) throw productError;
+      if (videoError) throw videoError;
+      setProducts((productData ?? []) as FeaturedProduct[]);
+      setFeatureVideoUrl(videoData?.video_url ?? "");
       const { data: itemData, error: itemError } = await supabase.from("marketplace_order_items")
         .select("order_id,product_id,quantity,unit_price_kes,transport_price_kes").eq("shop_id", shop.id);
       if (itemError) throw itemError;
@@ -176,6 +203,7 @@ export default function SellerAdminPanel({
     setMaxCpc(String(ad.max_cpc_kes));
     setDailyBudget(String(ad.daily_budget_kes));
     setKeywords(ad.search_keywords.join(", "));
+    setFeaturedProductIds(ad.featured_product_ids ?? []);
   }
 
   function newAd() {
@@ -185,6 +213,7 @@ export default function SellerAdminPanel({
     setMaxCpc("10");
     setDailyBudget("500");
     setKeywords("");
+    setFeaturedProductIds([]);
   }
 
   async function saveAd() {
@@ -204,12 +233,13 @@ export default function SellerAdminPanel({
       max_cpc_kes: cpc,
       daily_budget_kes: budget,
       search_keywords: keywords.split(",").map((keyword) => keyword.trim()).filter(Boolean).slice(0, 20),
+      featured_product_ids: featuredProductIds.slice(0, 5),
     };
     const result = selectedAd
       ? await supabase.from("store_ads").update(values).eq("id", selectedAd)
-        .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,is_active,daily_spend_kes,spend_day,click_count").single()
+        .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,featured_product_ids,is_active,daily_spend_kes,spend_day,click_count").single()
       : await supabase.from("store_ads").insert(values)
-        .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,is_active,daily_spend_kes,spend_day,click_count").single();
+        .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,featured_product_ids,is_active,daily_spend_kes,spend_day,click_count").single();
     if (result.error) {
       setError(result.error.message);
     } else {
@@ -228,7 +258,7 @@ export default function SellerAdminPanel({
     setError("");
     const { data, error: updateError } = await supabase.from("store_ads")
       .update({ is_active: !ad.is_active }).eq("id", ad.id)
-      .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,is_active,daily_spend_kes,spend_day,click_count").single();
+      .select("id,headline,category,max_cpc_kes,daily_budget_kes,search_keywords,featured_product_ids,is_active,daily_spend_kes,spend_day,click_count").single();
     if (updateError) setError(updateError.message);
     else setAds((current) => current.map((item) => item.id === ad.id ? data as StoreAd : item));
     setBusy(false);
@@ -253,7 +283,7 @@ export default function SellerAdminPanel({
   }
 
   return (
-    <div className="mt-6 w-full min-w-0 max-w-full space-y-6">
+    <div id="advertise" className="mt-6 w-full min-w-0 max-w-full space-y-6 scroll-mt-24">
       <section className="w-full min-w-0 max-w-full border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">CPC storefront ads</p>
@@ -280,6 +310,21 @@ export default function SellerAdminPanel({
               <label className="block text-sm font-medium">Daily budget (KES)<input type="number" min="1" step="1" value={dailyBudget} onChange={(event) => setDailyBudget(event.target.value)} className="mt-1 w-full border border-slate-300 px-3 py-2" /></label>
             </div>
             <label className="block text-sm font-medium">Search keywords (comma separated)<input value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder="pots, kitchen, wholesale" className="mt-1 w-full border border-slate-300 px-3 py-2" /></label>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold">Featured products · select up to 5</legend>
+              {products.map((product) => (
+                <label key={product.id} className="flex items-center gap-2 text-sm text-slate-700">
+                  <input type="checkbox" checked={featuredProductIds.includes(product.id)}
+                    disabled={!featuredProductIds.includes(product.id) && featuredProductIds.length >= 5}
+                    onChange={(event) => setFeaturedProductIds((current) => event.target.checked
+                      ? [...current, product.id].slice(0, 5)
+                      : current.filter((id) => id !== product.id))}
+                    className="h-4 w-4 accent-amber-500" />
+                  <span className="truncate">{product.title}</span>
+                </label>
+              ))}
+              {products.length === 0 && <p className="text-xs text-slate-500">Add approved products to feature them.</p>}
+            </fieldset>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy} onClick={() => void saveAd()} className="bg-[#0B192C] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save ad"}</button>
               {ads.filter((ad) => ad.id === selectedAd).map((ad) => <button key={ad.id} type="button" disabled={busy} onClick={() => void toggleAd(ad)} className="border border-amber-600 px-4 py-2.5 text-sm font-semibold text-amber-900">{ad.is_active ? "Pause ad" : "Activate ad"}</button>)}
@@ -292,6 +337,7 @@ export default function SellerAdminPanel({
                 name={shop.name}
                 slug={shop.slug}
                 heroBannerUrl={storefront.heroBannerUrl || null}
+                storefrontImageUrl={storefront.storefrontImageUrl || null}
                 logoUrl={storefront.logoUrl || null}
                 headline={headline}
                 categories={[category, ...keywords.split(",").map((keyword) => keyword.trim()).filter(Boolean).slice(0, 3)]}
@@ -300,8 +346,18 @@ export default function SellerAdminPanel({
                 verified={shop.is_verified}
                 open={shop.is_physically_open}
                 building={shop.building_name}
+                street={shop.street}
                 floor={shop.floor_number}
                 stall={shop.stall_number}
+                featureVideoUrl={featureVideoUrl || null}
+                featuredProducts={products
+                  .filter((product) => featuredProductIds.includes(product.id))
+                  .map((product) => ({
+                    id: product.id,
+                    title: product.title,
+                    retail_price: product.retail_price,
+                    image: product.images?.[0] ?? null,
+                  }))}
               />
             </div>
             <p className="mt-3 text-xs text-slate-600">Up to KES {maxCpc || "0"} per click · KES {dailyBudget || "0"} daily limit</p>

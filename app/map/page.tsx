@@ -4,14 +4,15 @@ import MarketMap from "@/components/MarketMap";
 async function MarketMapContent({
   searchParams,
 }: {
-  searchParams: Promise<{ shopId?: string; directions?: string }>;
+  searchParams: Promise<{ shopId?: string; directions?: string; q?: string }>;
 }) {
-  const { shopId, directions } = await searchParams;
+  const { shopId, directions, q } = await searchParams;
   return (
     <MarketMap
-      key={`${shopId ?? ""}:${directions ?? ""}`}
+      key={`${shopId ?? ""}:${directions ?? ""}:${q ?? ""}`}
       initialShopId={shopId}
       initialDirections={directions === "1"}
+      initialSearchQuery={q ?? ""}
     />
   );
 }
@@ -19,7 +20,7 @@ async function MarketMapContent({
 export default function MapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ shopId?: string; directions?: string }>;
+  searchParams: Promise<{ shopId?: string; directions?: string; q?: string }>;
 }) {
   return (
     <Suspense
