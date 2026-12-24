@@ -42,10 +42,92 @@ export async function POST(request: Request) {
 
   const eventName = event.event;
   const reference = event.data.reference;
-  if (typeof reference !== "string" || !reference.startsWith("KM-")) {
+  if (typeof reference !== "string" || (!reference.startsWith("KM-") && !reference.startsWith("KM_"))) {
     return Response.json({ error: "Unknown payment reference." }, { status: 400 });
   }
   const admin = createAdminClient();
+
+  if (reference.startsWith("KM_")) {
+    if (eventName === "charge.failed") {
+      const { error } = await admin
+        .from("marketplace_orders")
+        .update({ status: "cancelled" })
+        .eq("paystack_reference", reference)
+        .eq("status", "pending");
+      if (error) {
+        console.error("Could not record failed marketplace payment:", error.message);
+        return Response.json({ error: "Could not record payment status." }, { status: 500 });
+      }
+      return Response.json({ received: true });
+    }
+    if (eventName !== "charge.success") {
+      return Response.json({ received: true });
+    }
+    if (event.data.status !== "success") {
+      return Response.json({ error: "Payment is not successful." }, { status: 400 });
+    }
+
+    const { data: order, error: orderError } = await admin
+      .from("marketplace_orders")
+      .select("id,status")
+      .eq("paystack_reference", reference)
+      .maybeSingle();
+    if (orderError) {
+      console.error("Could not find Paystack marketplace order:", orderError.message);
+      return Response.json({ error: "Could not verify payment order." }, { status: 500 });
+    }
+    if (!order) {
+      return Response.json({ error: "Payment order was not found." }, { status: 404 });
+    }
+    if (order.status !== "pending") {
+      return order.status === "cancelled"
+        ? Response.json({ error: "The marketplace order is no longer payable." }, { status: 409 })
+        : Response.json({ received: true });
+    }
+    const { data: items, error: itemsError } = await admin
+      .from("marketplace_order_items")
+      .select("quantity,unit_price_kes,transport_price_kes")
+      .eq("order_id", order.id);
+    if (itemsError || !items?.length) {
+      console.error("Could not load marketplace order items:", itemsError?.message);
+      return Response.json({ error: "Could not verify payment order." }, { status: 500 });
+    }
+    const amountMinor = Math.round(items.reduce(
+      (total, item) =>
+        total + Number(item.unit_price_kes) * item.quantity + Number(item.transport_price_kes),
+      0,
+    ) * 100);
+    if (
+      typeof event.data.amount !== "number"
+      || event.data.amount !== amountMinor
+      || event.data.currency !== "KES"
+    ) {
+      console.error("Paystack payment amount or currency did not match the marketplace order.");
+      return Response.json({ error: "Payment details do not match the order." }, { status: 400 });
+    }
+    const { data: updatedOrder, error: updateError } = await admin
+      .from("marketplace_orders")
+      .update({ status: "paid", paid_at: new Date().toISOString() })
+      .eq("id", order.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      console.error("Could not mark marketplace order paid:", updateError.message);
+      return Response.json({ error: "Could not record successful payment." }, { status: 500 });
+    }
+    if (!updatedOrder) {
+      const { data: currentOrder, error: reloadError } = await admin
+        .from("marketplace_orders")
+        .select("status")
+        .eq("id", order.id)
+        .maybeSingle();
+      if (reloadError || !currentOrder || currentOrder.status === "pending" || currentOrder.status === "cancelled") {
+        return Response.json({ error: "Could not confirm payment status." }, { status: 409 });
+      }
+    }
+    return Response.json({ received: true });
+  }
 
   if (eventName === "charge.failed") {
     const { error } = await admin

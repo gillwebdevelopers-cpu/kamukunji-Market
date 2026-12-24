@@ -6,14 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { readCart, writeCart, type CartLine } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
-import { recordMarketInterest } from "@/lib/interest";
 import BuyerOrders from "@/components/BuyerOrders";
 
 type CartProduct = {
   id: string;
   shop_id: string;
   title: string;
-  category: string;
   retail_price: number;
   images: string[];
   in_stock: boolean;
@@ -63,7 +61,7 @@ export default function CartPage() {
     const [{ data: productData, error: productError }, { data: userData, error: userError }] =
       await Promise.all([
         supabase.from("products")
-          .select("id,shop_id,title,category,retail_price,images,in_stock")
+          .select("id,shop_id,title,retail_price,images,in_stock")
           .in("id", cart.map((line) => line.productId))
           .eq("verification_status", "approved"),
         supabase.auth.getSession(),
@@ -168,22 +166,28 @@ export default function CartPage() {
         privacy_consent_at: new Date().toISOString(),
       }).eq("id", authData.session.user.id);
       if (profileError) throw profileError;
-      const { data, error: orderError } = await supabase.rpc("create_marketplace_order", {
-        p_items: lines.map(({ productId, quantity, transportPriceKes }) => ({
-          productId,
-          quantity,
-          transportPriceKes,
-        })),
-        p_delivery_county: county,
-        p_delivery_town: town,
+      const response = await fetch("/api/paystack/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: lines.map(({ productId, quantity, transportPriceKes }) => ({
+            productId,
+            quantity,
+            transportPriceKes,
+          })),
+          deliveryCounty: county.trim(),
+          deliverySubCounty: subCounty.trim(),
+          deliveryTown: town.trim(),
+        }),
       });
-      if (orderError) throw orderError;
-      for (const line of lines) {
-        const category = productById.get(line.productId)?.category;
-        if (category) recordMarketInterest("purchasedCategories", category);
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Could not start Paystack checkout.");
       }
-      writeCart([]);
-      router.push(`/orders?orderId=${encodeURIComponent(String(data))}`);
+      if (typeof result.authorization_url !== "string") {
+        throw new Error("Paystack did not return a checkout link.");
+      }
+      window.location.href = result.authorization_url;
     } catch (orderError) {
       setError(orderError instanceof Error ? orderError.message : "Could not place your order.");
     } finally {
@@ -280,7 +284,7 @@ export default function CartPage() {
               </p>
               <p className="mt-2 text-xs leading-5 text-slate-500">A single order group will notify every participating stall. Product prices and transport costs remain itemized for sellers.</p>
               <button type="button" disabled={busy || lines.length === 0} onClick={() => void placeOrder()} className="mt-4 w-full bg-[#F59E0B] px-5 py-3 font-bold text-[#0B192C] disabled:opacity-60">
-                {busy ? "Placing order…" : "Place order"}
+                {busy ? "Connecting to Paystack M-Pesa..." : "Pay with M-Pesa or Card"}
               </button>
             </section>
           </>

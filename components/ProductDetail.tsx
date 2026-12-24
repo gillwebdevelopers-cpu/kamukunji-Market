@@ -13,6 +13,7 @@ import {
   Store,
 } from "lucide-react";
 import ReviewSection from "@/components/ReviewSection";
+import BuyNowButton from "@/components/BuyNowButton";
 import { addCartLine } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
 import { recordProductInteraction } from "@/lib/interactions";
@@ -200,21 +201,6 @@ export default function ProductDetail({ productId }: { productId: string }) {
         setShareNotice("Could not share this product.");
       }
     }
-  }
-
-  async function orderNow() {
-    const { data, error: authError } = await supabase.auth.getSession();
-    if (authError) {
-      setActionError(authError.message);
-      return;
-    }
-    if (!data.session?.user) {
-      router.push(`/login?next=${encodeURIComponent("/cart")}`);
-      return;
-    }
-    if (!product) return;
-    addCartLine(product.id);
-    router.push("/cart");
   }
 
   async function addToCart() {
@@ -438,14 +424,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
           >
             <ShoppingCart className="h-4 w-4" /> Add To Cart
           </button>
-          <button
-            type="button"
-            disabled={!product.in_stock}
-            onClick={() => void orderNow()}
-            className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg bg-[#F59E0B] text-[10px] font-black text-[#0B192C] disabled:opacity-50"
-          >
-            Order Now
-          </button>
+          <BuyNowButton productId={product.id} compact disabled={!product.in_stock} />
         </div>
       </nav>
     </main>

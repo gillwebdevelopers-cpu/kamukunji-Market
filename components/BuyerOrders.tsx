@@ -53,7 +53,7 @@ export default function BuyerOrders({ embedded = false }: { embedded?: boolean }
   const loadOrders = useCallback(async (buyerId: string) => {
     const { data: orderData, error: orderError } = await supabase.from("marketplace_orders")
       .select("id,order_group_id,delivery_county,delivery_town,combined_seller_notice,status,created_at,delivery_confirmed_at")
-      .eq("buyer_id", buyerId).order("created_at", { ascending: false });
+      .eq("buyer_id", buyerId).neq("status", "pending").order("created_at", { ascending: false });
     if (orderError) throw orderError;
     const rows = (orderData ?? []) as Order[];
     setOrders(rows);
@@ -210,7 +210,12 @@ export default function BuyerOrders({ embedded = false }: { embedded?: boolean }
                       Delivery received{order.delivery_confirmed_at ? ` · ${new Date(order.delivery_confirmed_at).toLocaleDateString()}` : ""}
                     </p>
                   )}
-                  {order.status !== "complete" && (
+                  {order.status === "cancelled" && (
+                    <p className="mt-4 rounded-lg bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-700">
+                      This order was cancelled.
+                    </p>
+                  )}
+                  {order.status !== "complete" && order.status !== "cancelled" && (
                     <button
                       type="button"
                       onClick={async () => {

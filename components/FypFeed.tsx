@@ -168,7 +168,7 @@ function VideoSlide({
           </div>
         )}
         <div className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
-          <BuyNowButton productId={product.id} compact />
+          <BuyNowButton productId={product.id} compact disabled={!product.in_stock} />
           <Link
             href={`/shop/${shop.slug}`}
             className="flex min-w-0 items-center justify-center border border-white/60 px-1 py-1.5 text-center text-[9px] font-semibold text-white backdrop-blur transition hover:bg-white/10 sm:px-2 sm:py-2 sm:text-[11px]"

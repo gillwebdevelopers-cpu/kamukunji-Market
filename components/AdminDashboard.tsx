@@ -42,6 +42,7 @@ type PlatformSettings = {
   free_shops_remaining: number;
   free_trial_days: number;
   home_hero_image_url: string | null;
+  platform_commission_percent: number;
 };
 
 export default function AdminDashboard() {
@@ -51,6 +52,7 @@ export default function AdminDashboard() {
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [freeShops, setFreeShops] = useState("0");
   const [trialDays, setTrialDays] = useState("30");
+  const [commissionPercent, setCommissionPercent] = useState("0");
   const [heroImageUrl, setHeroImageUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -74,7 +76,7 @@ export default function AdminDashboard() {
           .order("name"),
         supabase
           .from("platform_settings")
-          .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
+          .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
           .eq("id", 1)
           .single(),
         supabase
@@ -96,6 +98,7 @@ export default function AdminDashboard() {
       setSettings(currentSettings);
       setFreeShops(String(currentSettings.free_shops_remaining));
       setTrialDays(String(currentSettings.free_trial_days));
+      setCommissionPercent(String(currentSettings.platform_commission_percent));
       setHeroImageUrl(currentSettings.home_hero_image_url ?? "");
       setLoading(false);
     }
@@ -120,13 +123,18 @@ export default function AdminDashboard() {
     if (!settings) return;
     const freeShopsCount = Number(freeShops);
     const freeTrialDays = Number(trialDays);
+    const platformCommission = Number(commissionPercent);
     if (
       !Number.isInteger(freeShopsCount) ||
       freeShopsCount < 0 ||
       !Number.isInteger(freeTrialDays) ||
-      freeTrialDays < 0
+      freeTrialDays < 0 ||
+      commissionPercent.trim() === "" ||
+      !Number.isFinite(platformCommission) ||
+      platformCommission < 0 ||
+      platformCommission > 100
     ) {
-      setError("Enter whole numbers of zero or more for both subscription settings.");
+      setError("Enter valid subscription settings and a platform commission from 0 to 100 percent.");
       return;
     }
 
@@ -138,9 +146,10 @@ export default function AdminDashboard() {
       .update({
         free_shops_remaining: freeShopsCount,
         free_trial_days: freeTrialDays,
+        platform_commission_percent: platformCommission,
       })
       .eq("id", settings.id)
-      .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
+      .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
       .single();
 
     if (updateError) {
@@ -150,6 +159,7 @@ export default function AdminDashboard() {
       setSettings(updatedSettings);
       setFreeShops(String(updatedSettings.free_shops_remaining));
       setTrialDays(String(updatedSettings.free_trial_days));
+      setCommissionPercent(String(updatedSettings.platform_commission_percent));
       setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
       setNotice("Subscription settings saved.");
     }
@@ -182,12 +192,13 @@ export default function AdminDashboard() {
         .from("platform_settings")
         .update({ home_hero_image_url: imageUrl })
         .eq("id", settings.id)
-        .select("id,free_shops_remaining,free_trial_days,home_hero_image_url")
+        .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
         .single();
       if (updateError) throw updateError;
 
       const updatedSettings = data as PlatformSettings;
       setSettings(updatedSettings);
+      setCommissionPercent(String(updatedSettings.platform_commission_percent));
       setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
       setNotice("Homepage hero image uploaded and saved.");
     } catch (uploadError) {
@@ -293,7 +304,7 @@ export default function AdminDashboard() {
             Admin dashboard
           </h1>
           <p className="mt-2 text-sm text-[#68716a]">
-            Manage free trials, review product verification, and curate registered shops.
+            Manage platform payments and free trials, review product verification, and curate registered shops.
           </p>
         </div>
 
@@ -313,11 +324,11 @@ export default function AdminDashboard() {
         ) : (
           <>
             <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
-              <h2 className="text-xl font-semibold text-[#20251f]">Free subscription controls</h2>
+              <h2 className="text-xl font-semibold text-[#20251f]">Platform settings</h2>
               <p className="mt-1 text-sm text-[#68716a]">
-                Set the number of free shop subscriptions remaining and each trial’s duration.
+                Set free shop subscriptions, trial duration, and the commission deducted from seller payouts.
               </p>
-              <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
                 <label className="block text-sm font-medium text-[#343c36]">
                   Free shops remaining
                   <input
@@ -337,6 +348,18 @@ export default function AdminDashboard() {
                     step="1"
                     value={trialDays}
                     onChange={(event) => setTrialDays(event.target.value)}
+                    className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-[#343c36]">
+                  Platform commission (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={commissionPercent}
+                    onChange={(event) => setCommissionPercent(event.target.value)}
                     className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3"
                   />
                 </label>

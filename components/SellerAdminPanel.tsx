@@ -74,6 +74,7 @@ type OrderRow = {
   delivery_county: string;
   delivery_town: string;
   combined_seller_notice: string;
+  status: string;
   created_at: string;
 };
 
@@ -147,7 +148,7 @@ export default function SellerAdminPanel({
         const [{ data: orders, error: ordersError }, { data: shipmentsResult, error: shipmentsError }] =
           await Promise.all([
             supabase.from("marketplace_orders")
-              .select("id,delivery_county,delivery_town,combined_seller_notice,created_at")
+              .select("id,delivery_county,delivery_town,combined_seller_notice,status,created_at")
               .in("id", orderIds).order("created_at", { ascending: false }),
             supabase.from("order_shipments")
               .select("id,order_id,carrier,stage,transit_towns,reached_towns,updated_at")
@@ -158,7 +159,11 @@ export default function SellerAdminPanel({
         orderData = (orders ?? []) as OrderRow[];
         shipmentData = (shipmentsResult ?? []) as ShipmentRow[];
       }
-      const productIds = [...new Set((itemData ?? []).map((item) => item.product_id))];
+      const paidOrderIds = new Set(orderData
+        .filter((order) => order.status !== "pending" && order.status !== "cancelled")
+        .map((order) => order.id));
+      const paidItems = (itemData ?? []).filter((item) => paidOrderIds.has(item.order_id));
+      const productIds = [...new Set(paidItems.map((item) => item.product_id))];
       let productTitles = new Map<string, string>();
       if (productIds.length) {
         const { data: productData, error: productError } = await supabase.from("products")
@@ -170,7 +175,7 @@ export default function SellerAdminPanel({
       const adRows = (adData ?? []) as StoreAd[];
       setAds(adRows);
       const shipmentByOrder = new Map(shipmentData.map((shipment) => [shipment.order_id, shipment]));
-      setShipments(orderData.flatMap((order) => {
+      setShipments(orderData.filter((order) => paidOrderIds.has(order.id)).flatMap((order) => {
         const shipment = shipmentByOrder.get(order.id);
         return shipment ? [{
           ...shipment,
@@ -178,7 +183,7 @@ export default function SellerAdminPanel({
           delivery_town: order.delivery_town,
           combined_seller_notice: order.combined_seller_notice,
           created_at: order.created_at,
-          items: (itemData ?? [])
+          items: paidItems
             .filter((item) => item.order_id === order.id)
             .map((item) => ({
               title: productTitles.get(item.product_id) ?? "Product",

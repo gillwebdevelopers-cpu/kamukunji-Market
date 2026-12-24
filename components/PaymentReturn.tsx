@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { writeCart } from "@/lib/cart";
 
 export default function PaymentReturn({ reference }: { reference: string }) {
   const [status, setStatus] = useState<"checking" | "paid" | "pending" | "failed" | "error">(
     "checking",
   );
   const [message, setMessage] = useState("");
+  const [receipt, setReceipt] = useState<{ orderId: string; amountKes: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -24,7 +26,15 @@ export default function PaymentReturn({ reference }: { reference: string }) {
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Could not verify payment.");
           if (result.status === "paid" || result.status === "failed") {
-            if (active) setStatus(result.status);
+            if (active) {
+              setStatus(result.status);
+              if (result.status === "paid") {
+                writeCart([]);
+                if (typeof result.orderId === "string" && typeof result.amountKes === "number") {
+                  setReceipt({ orderId: result.orderId, amountKes: result.amountKes });
+                }
+              }
+            }
             return;
           }
           if (attempt < 5) {
@@ -67,6 +77,12 @@ export default function PaymentReturn({ reference }: { reference: string }) {
         <p role={status === "error" ? "alert" : "status"} className="mt-3 text-sm leading-6 text-[#68716a]">
           {content[1]}
         </p>
+        {status === "paid" && receipt && (
+          <div className="mt-5 border-y border-[#e9e4d8] py-4 text-sm text-[#20251f]">
+            <p>Order {receipt.orderId.slice(0, 8).toUpperCase()}</p>
+            <p className="mt-1 font-semibold">Paid: KES {receipt.amountKes.toLocaleString()}</p>
+          </div>
+        )}
         {status === "pending" && (
           <button
             type="button"
@@ -76,9 +92,17 @@ export default function PaymentReturn({ reference }: { reference: string }) {
             Check again
           </button>
         )}
+        {status === "paid" && (
+          <Link
+            href="/orders"
+            className="mt-6 inline-block rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
+          >
+            Track your parcel
+          </Link>
+        )}
         <Link
           href="/"
-          className="mt-6 inline-block rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
+          className={`inline-block rounded-lg px-5 py-3 font-semibold ${status === "paid" ? "mt-3 border border-[#176b45] text-[#176b45]" : "mt-6 bg-[#176b45] text-white hover:bg-[#115638]"}`}
         >
           Return to market
         </Link>
