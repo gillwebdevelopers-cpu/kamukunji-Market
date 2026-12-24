@@ -35,7 +35,7 @@ export async function paystackRequest<T>(
   if (
     !response.ok
     || result.status !== true
-    || !isRecord(result.data)
+    || (!isRecord(result.data) && !Array.isArray(result.data))
   ) {
     throw new Error(
       typeof result.message === "string"

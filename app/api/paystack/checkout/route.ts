@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { errorMessage, paystackRequest } from "@/lib/paystack";
+import { ensurePaystackSubaccount } from "@/lib/paystack-subaccount";
 
 type CheckoutResult = {
   authorization_url?: string;
@@ -114,30 +115,33 @@ export async function POST(request: Request) {
   }
 
   const shopIds = [...new Set((products ?? []).map((product) => product.shop_id))];
-  const [{ data: shops, error: shopsError }, { data: settings, error: settingsError }] =
-    await Promise.all([
-      admin.from("shops").select("id,paystack_subaccount_code").in("id", shopIds),
-      admin.from("platform_settings").select("platform_commission_percent").eq("id", 1).maybeSingle(),
-    ]);
+  const [
+    { data: shops, error: shopsError },
+    { data: payoutDetails, error: payoutError },
+  ] = await Promise.all([
+    admin.from("shops").select("id,paystack_subaccount_code").in("id", shopIds),
+    admin.from("shop_payout_details").select("shop_id,status").in("shop_id", shopIds),
+  ]);
   if (shopsError) {
     return Response.json({ error: shopsError.message }, { status: 500 });
   }
-  if (settingsError) {
-    return Response.json({ error: settingsError.message }, { status: 500 });
+  if (payoutError) {
+    return Response.json({ error: payoutError.message }, { status: 500 });
   }
   const shopById = new Map((shops ?? []).map((shop) => [shop.id, shop]));
-  if (
-    shopById.size !== shopIds.length
-    || shopIds.some((shopId) => !shopById.get(shopId)?.paystack_subaccount_code)
-  ) {
-    return Response.json(
-      { error: "Every stall in this order must have an approved Paystack payout account." },
-      { status: 409 },
-    );
-  }
-  const commissionPercent = Number(settings?.platform_commission_percent);
-  if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 100) {
-    return Response.json({ error: "The platform payment commission is not configured correctly." }, { status: 500 });
+  const savedPayoutShopIds = new Set((payoutDetails ?? [])
+    .filter((payout) => ["pending", "approved"].includes(payout.status))
+    .map((payout) => payout.shop_id));
+  for (const shopId of shopIds) {
+    const shop = shopById.get(shopId);
+    if (shop && !shop.paystack_subaccount_code && savedPayoutShopIds.has(shopId)) {
+      try {
+        const subaccountCode = await ensurePaystackSubaccount(shopId);
+        shop.paystack_subaccount_code = subaccountCode;
+      } catch (subaccountError) {
+        console.error(`Could not create seller payout subaccount for shop ${shopId}:`, errorMessage(subaccountError));
+      }
+    }
   }
 
   const { data: rateRows, error: ratesError } = await admin
@@ -243,20 +247,26 @@ export async function POST(request: Request) {
         + Number(item.transport_price_kes),
     );
   }
-  const sellerSharePercent = 100 - commissionPercent;
+  const sellerSharePercent = 97;
   let allocatedShare = 0;
   const shopTotalsEntries = [...shopTotals.entries()];
-  const subaccounts = shopTotalsEntries.map(([shopId, subtotalKes], index) => {
-    const share = index === shopTotalsEntries.length - 1
-      ? Number((sellerSharePercent - allocatedShare).toFixed(2))
+  const eligibleSellers = shopTotalsEntries.filter(([shopId]) =>
+    shopById.get(shopId)?.paystack_subaccount_code,
+  );
+  const subaccounts = eligibleSellers.map(([shopId, subtotalKes], index) => {
+    const share = index === eligibleSellers.length - 1
+      ? Number((eligibleSellers.reduce(
+          (total, [, sellerTotal]) => total + sellerTotal,
+          0,
+        ) / totalKes * sellerSharePercent - allocatedShare).toFixed(2))
       : Math.floor((subtotalKes / totalKes) * sellerSharePercent * 100) / 100;
     allocatedShare += share;
     return {
       subaccount: shopById.get(shopId)!.paystack_subaccount_code!,
       share,
     };
-  });
-  const split = subaccounts.length > 1
+  }).filter((account) => account.share > 0);
+  const split = shopIds.length > 1 && subaccounts.length > 0
     ? {
         type: "percentage",
         currency: "KES",
@@ -264,8 +274,8 @@ export async function POST(request: Request) {
         bearer_type: "account",
       }
     : undefined;
-  const singleSellerSubaccount = subaccounts[0]?.subaccount;
-  const commissionMinor = Math.round(amountMinor * commissionPercent / 100);
+  const singleSellerSubaccount = shopIds.length === 1 ? subaccounts[0]?.subaccount : undefined;
+  const commissionMinor = Math.round(amountMinor * 3 / 100);
   const callbackUrl = new URL("/payment/callback", request.url).toString();
 
   try {
@@ -284,11 +294,13 @@ export async function POST(request: Request) {
         },
         ...(split
           ? { split }
-          : {
+          : singleSellerSubaccount
+            ? {
               subaccount: singleSellerSubaccount,
               ...(commissionMinor > 0 ? { transaction_charge: commissionMinor } : {}),
               bearer: "subaccount",
-            }),
+            }
+            : {}),
       },
     });
     if (!checkout.authorization_url) {

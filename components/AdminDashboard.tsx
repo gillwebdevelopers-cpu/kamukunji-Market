@@ -45,14 +45,22 @@ type PlatformSettings = {
   platform_commission_percent: number;
 };
 
+type AdminNotification = {
+  id: string;
+  title: string;
+  message: string;
+  created_at: string;
+  read_at: string | null;
+};
+
 export default function AdminDashboard() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [shops, setShops] = useState<AdminShop[]>([]);
   const [pendingPayouts, setPendingPayouts] = useState<PendingPayout[]>([]);
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [freeShops, setFreeShops] = useState("0");
   const [trialDays, setTrialDays] = useState("30");
-  const [commissionPercent, setCommissionPercent] = useState("0");
   const [heroImageUrl, setHeroImageUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -61,6 +69,16 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let active = true;
+
+    async function loadNotifications() {
+      const { data, error: notificationError } = await supabase
+        .from("platform_admin_notifications")
+        .select("id,title,message,created_at,read_at")
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (notificationError) throw notificationError;
+      if (active) setNotifications((data ?? []) as AdminNotification[]);
+    }
 
     async function loadAdminData() {
       const [productResult, shopResult, settingsResult, payoutResult] = await Promise.all([
@@ -98,9 +116,9 @@ export default function AdminDashboard() {
       setSettings(currentSettings);
       setFreeShops(String(currentSettings.free_shops_remaining));
       setTrialDays(String(currentSettings.free_trial_days));
-      setCommissionPercent(String(currentSettings.platform_commission_percent));
       setHeroImageUrl(currentSettings.home_hero_image_url ?? "");
       setLoading(false);
+      await loadNotifications();
     }
 
     loadAdminData().catch((loadError: unknown) => {
@@ -114,27 +132,46 @@ export default function AdminDashboard() {
       }
     });
 
+    const notificationRefresh = window.setInterval(() => {
+      void loadNotifications().catch((loadError: unknown) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Could not refresh admin notifications.");
+        }
+      });
+    }, 30_000);
     return () => {
       active = false;
+      window.clearInterval(notificationRefresh);
     };
   }, []);
+
+  async function markNotificationRead(notification: AdminNotification) {
+    if (notification.read_at) return;
+    const readAt = new Date().toISOString();
+    const { error: updateError } = await supabase
+      .from("platform_admin_notifications")
+      .update({ read_at: readAt })
+      .eq("id", notification.id);
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+    setNotifications((current) => current.map((item) =>
+      item.id === notification.id ? { ...item, read_at: readAt } : item,
+    ));
+  }
 
   async function saveSettings() {
     if (!settings) return;
     const freeShopsCount = Number(freeShops);
     const freeTrialDays = Number(trialDays);
-    const platformCommission = Number(commissionPercent);
     if (
       !Number.isInteger(freeShopsCount) ||
       freeShopsCount < 0 ||
       !Number.isInteger(freeTrialDays) ||
-      freeTrialDays < 0 ||
-      commissionPercent.trim() === "" ||
-      !Number.isFinite(platformCommission) ||
-      platformCommission < 0 ||
-      platformCommission > 100
+      freeTrialDays < 0
     ) {
-      setError("Enter valid subscription settings and a platform commission from 0 to 100 percent.");
+      setError("Enter valid free-shop and trial-day settings.");
       return;
     }
 
@@ -146,7 +183,6 @@ export default function AdminDashboard() {
       .update({
         free_shops_remaining: freeShopsCount,
         free_trial_days: freeTrialDays,
-        platform_commission_percent: platformCommission,
       })
       .eq("id", settings.id)
       .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
@@ -159,7 +195,6 @@ export default function AdminDashboard() {
       setSettings(updatedSettings);
       setFreeShops(String(updatedSettings.free_shops_remaining));
       setTrialDays(String(updatedSettings.free_trial_days));
-      setCommissionPercent(String(updatedSettings.platform_commission_percent));
       setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
       setNotice("Subscription settings saved.");
     }
@@ -198,7 +233,6 @@ export default function AdminDashboard() {
 
       const updatedSettings = data as PlatformSettings;
       setSettings(updatedSettings);
-      setCommissionPercent(String(updatedSettings.platform_commission_percent));
       setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
       setNotice("Homepage hero image uploaded and saved.");
     } catch (uploadError) {
@@ -324,9 +358,47 @@ export default function AdminDashboard() {
         ) : (
           <>
             <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-[#20251f]">Notifications</h2>
+                  <p className="mt-1 text-sm text-[#68716a]">
+                    Seller subscription payments and the first-200 offer status.
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                  {notifications.filter((item) => !item.read_at).length} unread
+                </span>
+              </div>
+              {notifications.length === 0 ? (
+                <p className="mt-5 rounded-lg bg-[#f7f5ef] p-5 text-sm text-[#68716a]">
+                  No platform notifications yet.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-[#ece9e1]">
+                  {notifications.map((notification) => (
+                    <article key={notification.id} className={`flex flex-wrap items-start justify-between gap-3 py-4 ${notification.read_at ? "opacity-70" : ""}`}>
+                      <div>
+                        <h3 className="font-semibold text-[#20251f]">{notification.title}</h3>
+                        <p className="mt-1 text-sm text-[#68716a]">{notification.message}</p>
+                        <time className="mt-1 block text-xs text-slate-500" dateTime={notification.created_at}>
+                          {new Date(notification.created_at).toLocaleString()}
+                        </time>
+                      </div>
+                      {!notification.read_at && (
+                        <button type="button" onClick={() => void markNotificationRead(notification)}
+                          className="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                          Mark read
+                        </button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+            <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-semibold text-[#20251f]">Platform settings</h2>
               <p className="mt-1 text-sm text-[#68716a]">
-                Set free shop subscriptions, trial duration, and the commission deducted from seller payouts.
+                Set existing free trials. Product orders use a fixed 3% platform commission.
               </p>
               <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
                 <label className="block text-sm font-medium text-[#343c36]">
@@ -353,15 +425,8 @@ export default function AdminDashboard() {
                 </label>
                 <label className="block text-sm font-medium text-[#343c36]">
                   Platform commission (%)
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={commissionPercent}
-                    onChange={(event) => setCommissionPercent(event.target.value)}
-                    className="mt-2 w-full rounded-lg border border-[#deded6] px-4 py-3"
-                  />
+                  <input value="3" readOnly
+                    className="mt-2 w-full rounded-lg border border-[#deded6] bg-slate-50 px-4 py-3" />
                 </label>
                 <button
                   type="button"
@@ -497,7 +562,7 @@ export default function AdminDashboard() {
             <section className="mt-8 rounded-lg border border-[#e9e4d8] bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-semibold text-[#20251f]">Payout approvals</h2>
               <p className="mt-1 text-sm text-[#68716a]">
-                Review seller payout destinations and create their Paystack subaccounts.
+                Sellers are connected automatically when they save payout details. Use this queue for setup retries.
               </p>
               {pendingPayouts.length === 0 ? (
                 <p className="mt-5 rounded-lg bg-[#f7f5ef] p-5 text-sm text-[#68716a]">

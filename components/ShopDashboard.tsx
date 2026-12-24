@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import ProductManager from "@/components/ProductManager";
 import PayoutSettings from "@/components/PayoutSettings";
+import SellerBillingPanel from "@/components/SellerBillingPanel";
 import ShopMapPinSettings from "@/components/ShopMapPinSettings";
 import SellerAdminPanel from "@/components/SellerAdminPanel";
 import { supabase } from "@/lib/supabase";
@@ -543,7 +544,7 @@ export default function ShopDashboard() {
               </details>
               {shop.subscription_expires_at && (
                 <p className="mt-5 text-xs text-[#68716a]">
-                  Free trial ends{" "}
+                  Subscription access through{" "}
                   {new Date(shop.subscription_expires_at).toLocaleDateString()}
                 </p>
               )}
@@ -677,6 +678,10 @@ export default function ShopDashboard() {
               </details>
             </section>
           </div>
+          <SellerBillingPanel
+            shopId={shop.id}
+            subscriptionExpiresAt={shop.subscription_expires_at}
+          />
           <div className="mt-6 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-2">
             <details className="rounded-lg border border-[#e9e4d8] bg-white p-5 shadow-sm sm:p-7">
               <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#0B192C]">

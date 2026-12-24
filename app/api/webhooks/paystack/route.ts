@@ -42,10 +42,67 @@ export async function POST(request: Request) {
 
   const eventName = event.event;
   const reference = event.data.reference;
-  if (typeof reference !== "string" || (!reference.startsWith("KM-") && !reference.startsWith("KM_"))) {
+  if (
+    typeof reference !== "string"
+    || (!reference.startsWith("KM-") && !reference.startsWith("KM_") && !reference.startsWith("BILL_"))
+  ) {
     return Response.json({ error: "Unknown payment reference." }, { status: 400 });
   }
   const admin = createAdminClient();
+
+  if (reference.startsWith("BILL_")) {
+    if (eventName === "charge.failed") {
+      const { error } = await admin
+        .from("platform_billing_payments")
+        .update({ status: "failed" })
+        .eq("reference", reference)
+        .eq("status", "pending");
+      if (error) {
+        console.error("Could not record failed platform billing payment:", error.message);
+        return Response.json({ error: "Could not record payment status." }, { status: 500 });
+      }
+      return Response.json({ received: true });
+    }
+    if (eventName !== "charge.success") {
+      return Response.json({ received: true });
+    }
+    if (event.data.status !== "success") {
+      return Response.json({ error: "Payment is not successful." }, { status: 400 });
+    }
+
+    const { data: payment, error: paymentError } = await admin
+      .from("platform_billing_payments")
+      .select("reference,amount_kes,status")
+      .eq("reference", reference)
+      .maybeSingle();
+    if (paymentError) {
+      console.error("Could not find platform billing payment:", paymentError.message);
+      return Response.json({ error: "Could not verify billing payment." }, { status: 500 });
+    }
+    if (!payment) {
+      return Response.json({ error: "Billing payment was not found." }, { status: 404 });
+    }
+    if (payment.status === "paid") return Response.json({ received: true });
+    if (payment.status === "failed") {
+      return Response.json({ error: "The billing payment is no longer payable." }, { status: 409 });
+    }
+    if (
+      typeof event.data.amount !== "number"
+      || event.data.amount !== Math.round(Number(payment.amount_kes) * 100)
+      || event.data.currency !== "KES"
+    ) {
+      console.error("Paystack payment amount or currency did not match the billing payment.");
+      return Response.json({ error: "Payment details do not match the billing request." }, { status: 400 });
+    }
+    const { data: applied, error: applyError } = await admin.rpc("apply_platform_billing_payment", {
+      p_reference: reference,
+    });
+    if (applyError || applied !== true) {
+      console.error("Could not apply platform billing payment:", applyError?.message ?? "Payment is no longer pending.");
+      return Response.json({ error: "Could not apply successful payment." }, { status: 500 });
+    }
+    return Response.json({ received: true });
+  }
 
   if (reference.startsWith("KM_")) {
     if (eventName === "charge.failed") {

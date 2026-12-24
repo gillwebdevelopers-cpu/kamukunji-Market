@@ -9,7 +9,11 @@ export default function PaymentReturn({ reference }: { reference: string }) {
     "checking",
   );
   const [message, setMessage] = useState("");
-  const [receipt, setReceipt] = useState<{ orderId: string; amountKes: number } | null>(null);
+  const [receipt, setReceipt] = useState<{
+    orderId?: string;
+    amountKes: number;
+    billingType?: "subscription" | "ad_budget";
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -29,9 +33,16 @@ export default function PaymentReturn({ reference }: { reference: string }) {
             if (active) {
               setStatus(result.status);
               if (result.status === "paid") {
-                writeCart([]);
-                if (typeof result.orderId === "string" && typeof result.amountKes === "number") {
-                  setReceipt({ orderId: result.orderId, amountKes: result.amountKes });
+                const billingType = result.billingType === "subscription" || result.billingType === "ad_budget"
+                  ? result.billingType
+                  : undefined;
+                if (!billingType) writeCart([]);
+                if (typeof result.amountKes === "number") {
+                  setReceipt({
+                    orderId: typeof result.orderId === "string" ? result.orderId : undefined,
+                    amountKes: result.amountKes,
+                    billingType,
+                  });
                 }
               }
             }
@@ -61,7 +72,11 @@ export default function PaymentReturn({ reference }: { reference: string }) {
 
   const content = {
     checking: ["Checking payment", "We’re confirming your transaction with Paystack."],
-    paid: ["Payment received", "Your payment was verified successfully."],
+    paid: receipt?.billingType === "subscription"
+      ? ["Subscription extended", "Your shop subscription has been extended by one month."]
+      : receipt?.billingType === "ad_budget"
+        ? ["Ad budget funded", "Your payment was added to your CPC ad wallet."]
+        : ["Payment received", "Your payment was verified successfully."],
     pending: ["Payment processing", "Your payment is still processing. You can check again shortly."],
     failed: ["Payment not completed", "No successful payment was recorded for this checkout."],
     error: ["Could not verify payment", message],
@@ -79,7 +94,10 @@ export default function PaymentReturn({ reference }: { reference: string }) {
         </p>
         {status === "paid" && receipt && (
           <div className="mt-5 border-y border-[#e9e4d8] py-4 text-sm text-[#20251f]">
-            <p>Order {receipt.orderId.slice(0, 8).toUpperCase()}</p>
+            {receipt.orderId && <p>Order {receipt.orderId.slice(0, 8).toUpperCase()}</p>}
+            {receipt.billingType && (
+              <p>{receipt.billingType === "subscription" ? "Monthly subscription" : "Ad wallet top-up"}</p>
+            )}
             <p className="mt-1 font-semibold">Paid: KES {receipt.amountKes.toLocaleString()}</p>
           </div>
         )}
@@ -92,12 +110,20 @@ export default function PaymentReturn({ reference }: { reference: string }) {
             Check again
           </button>
         )}
-        {status === "paid" && (
+        {status === "paid" && !receipt?.billingType && (
           <Link
             href="/orders"
             className="mt-6 inline-block rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
           >
             Track your parcel
+          </Link>
+        )}
+        {status === "paid" && receipt?.billingType && (
+          <Link
+            href="/dashboard"
+            className="mt-6 inline-block rounded-lg bg-[#176b45] px-5 py-3 font-semibold text-white hover:bg-[#115638]"
+          >
+            Return to dashboard
           </Link>
         )}
         <Link

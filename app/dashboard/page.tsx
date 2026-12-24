@@ -14,6 +14,12 @@ export default function DashboardPage() {
               + Add Product
             </Link>
             <Link
+              href="/dashboard#billing"
+              className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Pay subscription / fund ads
+            </Link>
+            <Link
               href="/dashboard/videos/new"
               className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white px-6 py-3 text-base font-black text-white shadow-lg transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
