@@ -492,6 +492,12 @@ export default function ShopDashboard() {
           <p className="mt-8 text-sm text-[#68716a]">Loading your shop…</p>
         ) : shop ? (
           <>
+          {shop.subscription_expires_at && new Date(shop.subscription_expires_at) < new Date() && (
+            <div role="alert" className="mt-6 rounded-lg border-2 border-red-700 bg-red-50 px-4 py-3 text-sm font-bold text-red-900">
+              Your subscription has expired — your stall is currently hidden from public buyers until you renew.
+              <Link href="/dashboard#billing" className="ml-2 underline">Renew subscription</Link>
+            </div>
+          )}
           <div className="mt-8 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <section className="w-full min-w-0 max-w-full rounded-lg border border-[#e9e4d8] bg-white p-4 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">

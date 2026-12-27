@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, MapPin, Play, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -51,6 +51,7 @@ type Shop = {
   is_physically_open: boolean;
   is_verified: boolean;
   is_sponsored: boolean;
+  subscription_expires_at: string | null;
   storefront_image_url: string | null;
   hero_banner_url: string | null;
   logo_url: string | null;
@@ -102,6 +103,8 @@ type VideoPost = {
   product_id: string;
   video_url: string;
   hashtags: string[];
+  thumbnail_url: string | null;
+  featured_text: string | null;
 };
 type ProductEngagement = {
   product_id: string;
@@ -372,7 +375,8 @@ export default function MarketplaceExplorer({
   const interest = useMarketInterest();
   const [shopRatings, setShopRatings] = useState<Record<string, RatingSummary>>({});
   const [productRatings, setProductRatings] = useState<Record<string, RatingSummary>>({});
-  const { searchQuery: search, setSearchQuery, filtersOpen } = useMarketplaceUI();
+  const { searchQuery: search, setSearchQuery, filtersOpen, setFiltersOpen } = useMarketplaceUI();
+  const filterDrawerRef = useRef<HTMLElement>(null);
   const [filters, setFilters] = useState<Filters>({
     street: "",
     building: "",
@@ -407,7 +411,7 @@ export default function MarketplaceExplorer({
         supabase
           .from("shops")
           .select(
-            "id,owner_id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,is_verified,is_sponsored,storefront_image_url,hero_banner_url,logo_url,theme_config,slogan,whatsapp_number",
+            "id,owner_id,name,slug,street,building_name,floor_number,stall_number,is_physically_open,is_verified,is_sponsored,subscription_expires_at,storefront_image_url,hero_banner_url,logo_url,theme_config,slogan,whatsapp_number",
           )
           .order("name"),
         supabase
@@ -431,7 +435,7 @@ export default function MarketplaceExplorer({
         supabase.from("homepage_settings").select("home_hero_image_url").maybeSingle(),
         supabase.from("product_engagement_summaries")
           .select("product_id,view_count,like_count,comment_count,follow_count"),
-        supabase.from("video_posts").select("id,shop_id,product_id,video_url,hashtags")
+        supabase.from("video_posts").select("id,shop_id,product_id,video_url,hashtags,thumbnail_url,featured_text")
           .eq("status", "published"),
       ]);
       if (shopError) throw shopError;
@@ -444,7 +448,12 @@ export default function MarketplaceExplorer({
       if (engagementError) throw engagementError;
       if (videoPostError) throw videoPostError;
       if (!active) return;
-      setShops([...new Map(((shopData ?? []) as Shop[]).map((shop) => [shop.id, shop])).values()]);
+      const currentUserId = authData.session?.user?.id ?? "";
+      setShops([...new Map(((shopData ?? []) as Shop[])
+        .filter((shop) => !shop.subscription_expires_at
+          || new Date(shop.subscription_expires_at) >= new Date()
+          || shop.owner_id === currentUserId)
+        .map((shop) => [shop.id, shop])).values()]);
       setProducts((productData ?? []) as Product[]);
       setVideoPosts((videoPostData ?? []) as VideoPost[]);
       setProductEngagement(Object.fromEntries(
@@ -485,6 +494,21 @@ export default function MarketplaceExplorer({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const closeOnOutside = (event: MouseEvent | TouchEvent) => {
+      if (event.target instanceof Node && !filterDrawerRef.current?.contains(event.target)) {
+        setFiltersOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", closeOnOutside);
+    document.addEventListener("touchstart", closeOnOutside);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutside);
+      document.removeEventListener("touchstart", closeOnOutside);
+    };
+  }, [filtersOpen, setFiltersOpen]);
 
   const filtered = useMemo(() => {
     const shopById = new Map(shops.map((shop) => [shop.id, shop]));
@@ -595,6 +619,10 @@ export default function MarketplaceExplorer({
     () => [...new Set([...buildings, ...shops.map(getBuildingName)])].sort(),
     [shops],
   );
+  const categoryOptions = useMemo(
+    () => [...new Set([...categories, ...products.map((product) => product.category).filter(Boolean)])].sort(),
+    [products],
+  );
   const floorOptions = useMemo(
     () => [...new Set(shops.map((shop) => shop.floor_number).filter(Boolean))].sort(),
     [shops],
@@ -679,6 +707,7 @@ export default function MarketplaceExplorer({
 
         {filtersOpen && (
           <section
+            ref={filterDrawerRef}
             aria-label="Marketplace filters"
             className="mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-lg sm:p-6"
           >
@@ -727,7 +756,7 @@ export default function MarketplaceExplorer({
                 className="rounded-lg border border-[#deded6] bg-white px-3 py-3 text-sm text-[#343c36]"
               >
                 <option value="">All categories</option>
-                {categories.map((category) => <option key={category}>{category}</option>)}
+                {categoryOptions.map((category) => <option key={category}>{category}</option>)}
               </select>
               <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-[#deded6] px-3 py-3 text-sm font-medium text-[#343c36]">
                 <input
@@ -879,7 +908,6 @@ export default function MarketplaceExplorer({
                   {filtered.visibleVideoPosts
                     .map(({ post, product }) => {
                       const shop = filtered.shopById.get(post.shop_id);
-                      const images = product?.images ?? [];
                       return shop ? (
                         <Link
                           key={post.id}
@@ -888,11 +916,17 @@ export default function MarketplaceExplorer({
                         >
                           <video
                             src={post.video_url}
-                            poster={images[0]}
+                            poster={post.thumbnail_url ?? undefined}
                             muted
                             loop
                             playsInline
                             preload="metadata"
+                            onLoadedMetadata={(event) => {
+                              if (!post.thumbnail_url && event.currentTarget.duration > 0.1) event.currentTarget.currentTime = 0.1;
+                            }}
+                            onSeeked={(event) => {
+                              if (!post.thumbnail_url) event.currentTarget.pause();
+                            }}
                             aria-label={`${product.title} video`}
                             className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105"
                           />
@@ -900,7 +934,7 @@ export default function MarketplaceExplorer({
                             <Play aria-hidden="true" className="h-4 w-4 fill-current" />
                           </span>
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-3 pt-12 text-white">
-                            <p className="line-clamp-2 text-sm font-bold">{product.title}</p>
+                            <p className="line-clamp-2 text-sm font-bold">{post.featured_text || product.title}</p>
                             <p className="mt-1 truncate text-xs text-white/75">{shop.name}</p>
                             <p className="mt-1 truncate text-[9px] text-white/65">{shop.street} · {shop.building_name} · Floor {shop.floor_number} · Stall {shop.stall_number}</p>
                             {post.hashtags.length > 0 && <p className="mt-1 truncate text-[9px] font-semibold text-amber-200">{post.hashtags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}</p>}

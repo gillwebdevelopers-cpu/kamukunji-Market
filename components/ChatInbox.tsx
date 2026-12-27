@@ -33,7 +33,7 @@ type Activity = {
   product_title: string;
 };
 
-type ActivityTab = "all" | "follows" | "interactions";
+const activityActions = new Set(["like", "share", "favorite", "comment", "follow"]);
 
 function RoleBadge({ role }: { role: string }) {
   return (
@@ -54,7 +54,7 @@ function ContactAvatar({ contact }: { contact: Contact }) {
   );
 }
 
-export default function DirectChat() {
+export default function ChatInbox() {
   const searchParams = useSearchParams();
   const requestedContact = searchParams.get("to") ?? "";
   const requestedName = searchParams.get("name") ?? "";
@@ -63,7 +63,6 @@ export default function DirectChat() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [suggestedContacts, setSuggestedContacts] = useState<Contact[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
-  const [activityTab, setActivityTab] = useState<ActivityTab>("all");
   const [activeContact, setActiveContact] = useState("");
   const [directorySearch, setDirectorySearch] = useState("");
   const [searchResults, setSearchResults] = useState<Contact[]>([]);
@@ -73,13 +72,17 @@ export default function DirectChat() {
   const [error, setError] = useState("");
 
   const loadMessages = useCallback(async (currentUserId: string) => {
-    const { data: messageData, error: messageError } = await supabase.from("direct_messages")
-      .select("id,sender_id,recipient_id,body,created_at,read_at")
-      .or(`sender_id.eq.${currentUserId},recipient_id.eq.${currentUserId}`)
-      .order("created_at", { ascending: true })
-      .limit(500);
-    if (messageError) throw messageError;
-    const rows = (messageData ?? []) as Message[];
+    const rows: Message[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data: messageData, error: messageError } = await supabase.from("direct_messages")
+        .select("id,sender_id,recipient_id,body,created_at,read_at")
+        .or(`sender_id.eq.${currentUserId},recipient_id.eq.${currentUserId}`)
+        .order("created_at", { ascending: true })
+        .range(offset, offset + 999);
+      if (messageError) throw messageError;
+      rows.push(...((messageData ?? []) as Message[]));
+      if ((messageData ?? []).length < 1000) break;
+    }
     const contactIds = [...new Set(rows.map((message) =>
       message.sender_id === currentUserId ? message.recipient_id : message.sender_id,
     ))];
@@ -108,7 +111,7 @@ export default function DirectChat() {
       if (fallbackError) throw fallbackError;
       suggestionData = fallbackSuggestions;
     }
-    const suggested = (suggestionData ?? []) as Contact[];
+    const suggested = ((suggestionData ?? []) as Contact[]).slice(0, 20);
     const profileRows = (profileData ?? []) as Contact[];
     setSuggestedContacts(suggested);
     setContacts(profileRows);
@@ -120,15 +123,30 @@ export default function DirectChat() {
         : contactIds.includes(current) ? current : contactIds[0] ?? "",
     );
 
-    const unread = rows.filter((message) => message.recipient_id === currentUserId && !message.read_at);
-    if (unread.length) {
-      const { error: readError } = await supabase.from("direct_messages")
-        .update({ read_at: new Date().toISOString() })
-        .eq("recipient_id", currentUserId)
-        .in("id", unread.map((message) => message.id));
-      if (readError) throw readError;
-    }
   }, [requestedContact]);
+
+  useEffect(() => {
+    if (!activeContact || !userId) return;
+    const unread = messages.filter((message) =>
+      message.sender_id === activeContact && message.recipient_id === userId && !message.read_at,
+    );
+    if (!unread.length) return;
+    const readAt = new Date().toISOString();
+    void supabase.from("direct_messages")
+      .update({ read_at: readAt })
+      .eq("recipient_id", userId)
+      .eq("sender_id", activeContact)
+      .in("id", unread.map((message) => message.id))
+      .then(({ error: readError }) => {
+        if (readError) {
+          setError(readError.message);
+          return;
+        }
+        setMessages((current) => current.map((message) =>
+          unread.some((item) => item.id === message.id) ? { ...message, read_at: readAt } : message,
+        ));
+      });
+  }, [activeContact, messages, userId]);
 
   const loadActivity = useCallback(async (currentUserId: string) => {
     const { data: ownedShops, error: shopsError } = await supabase.from("shops")
@@ -183,7 +201,8 @@ export default function DirectChat() {
         created_at: event.created_at,
         product_title: titleById.get(event.product_id) ?? "your video or product",
       })),
-    ].sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 30);
+    ].filter((event) => activityActions.has(event.action))
+      .sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 30);
     const peopleById = new Map((people ?? []).map((person) => [person.id, person]));
     setContacts((current) => [
       ...current,
@@ -236,10 +255,14 @@ export default function DirectChat() {
     ...contacts.map((contact) => [contact.id, contact] as const),
     ...suggestedContacts.map((contact) => [contact.id, contact] as const),
   ]);
-  const visibleActivity = activity.filter((item) =>
-    activityTab === "all" || (activityTab === "follows"
-      ? item.action === "follow" : item.action !== "follow"),
-  );
+  const visibleAccounts = directorySearch.trim() ? searchResults : suggestedContacts;
+  const unreadCountFor = (contactId: string) => messages.filter((message) =>
+    message.sender_id === contactId && message.recipient_id === userId && !message.read_at,
+  ).length;
+  const followers = activity.filter((item) => item.action === "follow");
+  const storyContacts = [...suggestedContacts, ...contacts]
+    .filter((contact, index, all) => all.findIndex((item) => item.id === contact.id) === index)
+    .slice(0, 20);
 
   async function searchAccounts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -291,62 +314,89 @@ export default function DirectChat() {
   }
 
   return (
-    <main className="min-h-[65vh] px-3 py-6 pb-24 sm:px-6">
+    <main className="min-h-[65vh] bg-[#0B192C] px-3 py-6 pb-24 text-white sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <h1 className="mb-4 text-2xl font-black text-[#0B192C]">Inbox</h1>
-        {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
+        <h1 className="mb-1 text-2xl font-black text-white">Inbox</h1>
+        <p className="mb-4 text-sm text-amber-200">Messages, followers, and the latest stall interactions.</p>
+        {error && <p role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-950 px-4 py-2 text-sm text-red-100">{error}</p>}
 
-        <section className="mb-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <h2 className="text-sm font-bold text-[#0B192C]">Activity</h2>
-            <div className="mt-2 flex gap-2">
-              {(["all", "follows", "interactions"] as const).map((tab) => (
-                <button key={tab} type="button" aria-pressed={activityTab === tab}
-                  onClick={() => setActivityTab(tab)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${activityTab === tab ? "bg-[#0B192C] text-white" : "bg-slate-100 text-slate-700"}`}>
-                  {tab === "all" ? "All" : tab === "follows" ? "Follows" : "Video & product"}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 max-h-40 space-y-2 overflow-y-auto">
-              {visibleActivity.map((item) => {
-                const person = peopleById.get(item.user_id);
-                return (
-                  <p key={item.id} className="text-xs text-slate-700">
-                    <strong>{person?.full_name || "A member"}</strong>{" "}
-                    {item.action === "follow" ? "followed your stall" : `${item.action.replace("_", " ")} ${item.product_title}`}
-                  </p>
-                );
-              })}
-              {visibleActivity.length === 0 && <p className="text-xs text-slate-500">Recent follows and product activity will appear here.</p>}
-            </div>
+        <section className="mb-4 rounded-xl border border-white/15 bg-[#142640] p-4">
+          <h2 className="text-sm font-bold text-white">What&apos;s good?</h2>
+          <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
+            {storyContacts.map((contact) => (
+              <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
+                className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
+                <span className={`rounded-full p-[3px] ${activeContact === contact.id ? "bg-amber-400" : "bg-gradient-to-tr from-pink-500 via-amber-400 to-purple-500"}`}>
+                  <span className="block rounded-full bg-[#0B192C] p-[2px]"><ContactAvatar contact={contact} /></span>
+                </span>
+                <span className="w-full truncate text-[10px] text-white/80">{contact.full_name || "Kamukunji"}</span>
+              </button>
+            ))}
+            {storyContacts.length === 0 && <p className="text-xs text-white/60">Active stalls and contacts will appear here.</p>}
           </div>
-          <div className="rounded-lg border border-amber-200 bg-white p-4">
-            <h2 className="text-sm font-bold text-[#0B192C]">Top 20 accounts to message</h2>
-            <form onSubmit={(event) => void searchAccounts(event)} className="mt-2 flex gap-2">
-              <label className="sr-only" htmlFor="account-search">Find an account</label>
-              <input id="account-search" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)}
-                placeholder="Find any account by name" className="min-w-0 flex-1 border border-slate-300 px-3 py-2 text-sm" />
-              <button aria-label="Search accounts" className="bg-[#0B192C] px-3 text-white"><Search className="h-4 w-4" /></button>
-            </form>
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {(searchResults.length ? searchResults : suggestedContacts).map((contact) => (
-                <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
-                  className={`flex min-w-48 shrink-0 items-center gap-2 border p-2 text-left ${activeContact === contact.id ? "border-blue-700 bg-blue-50" : "border-slate-200"}`}>
-                  <ContactAvatar contact={contact} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-[#0B192C]">{contact.full_name || "Kamukunji member"}</span>
-                    <RoleBadge role={contact.role} />
-                  </span>
-                </button>
+        </section>
+
+        <section className="mb-4 grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-rose-400 p-4 text-white shadow-lg">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-white/80">New Followers</p>
+                <h2 className="mt-1 text-lg font-black">{followers.length} recent follow{followers.length === 1 ? "" : "s"}</h2>
+              </div>
+              <span className="text-3xl" aria-hidden="true">♡</span>
+            </div>
+            {followers.slice(0, 3).map((item) => (
+              <p key={item.id} className="mt-2 truncate text-xs text-white/90">
+                <strong>{peopleById.get(item.user_id)?.full_name || "A member"}</strong> followed your stall
+              </p>
+            ))}
+            {!followers.length && <p className="mt-2 text-xs text-white/80">New stall followers will show here.</p>}
+          </div>
+          <div className="rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 p-4 text-[#0B192C] shadow-lg">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#0B192C]/70">Activity &amp; Interactions</p>
+                <h2 className="mt-1 text-lg font-black">{activity.length} recent actions</h2>
+              </div>
+              <span className="text-3xl" aria-hidden="true">✦</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold">
+              {(["like", "share", "favorite", "comment", "follow"] as const).map((action) => (
+                <span key={action}>{action === "like" ? "Likes" : action === "share" ? "Shares" : action === "favorite" ? "Favorites" : action === "comment" ? "Comments" : "Follows"} {activity.filter((item) => item.action === action).length}</span>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="grid min-h-[58vh] overflow-hidden border border-slate-200 bg-white md:grid-cols-[19rem_1fr]">
-          <aside className="border-b border-slate-200 bg-slate-50 p-4 md:border-b-0 md:border-r">
-            <h2 className="font-bold text-[#0B192C]">Messages</h2>
+        <section className="mb-4 rounded-xl border border-white/15 bg-[#142640] p-4">
+          <h2 className="text-sm font-bold text-amber-300">Top 20 Accounts</h2>
+          <p className="mt-1 text-xs text-white/65">Find buyers and sellers to start a direct conversation.</p>
+            <form onSubmit={(event) => void searchAccounts(event)} className="mt-2 flex gap-2">
+              <label className="sr-only" htmlFor="account-search">Find an account</label>
+              <input id="account-search" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)}
+                placeholder="Find any account by name" className="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#0B192C] px-3 py-2 text-sm text-white placeholder:text-white/45" />
+              <button aria-label="Search accounts" className="rounded-lg bg-[#F59E0B] px-3 text-[#0B192C]"><Search className="h-4 w-4" /></button>
+            </form>
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              {visibleAccounts.map((contact) => (
+                <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
+                  className={`flex min-w-48 shrink-0 items-center gap-2 rounded-lg border p-2 text-left ${activeContact === contact.id ? "border-amber-400 bg-[#0B192C]" : "border-white/15 bg-[#0B192C]"}`}>
+                  <ContactAvatar contact={contact} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-white">{contact.full_name || "Kamukunji member"}</span>
+                    <RoleBadge role={contact.role} />
+                  </span>
+                </button>
+              ))}
+              {visibleAccounts.length === 0 && directorySearch.trim() && (
+                <p className="py-3 text-xs text-white/60">No accounts match that name.</p>
+              )}
+            </div>
+        </section>
+
+        <section className="grid min-h-[58vh] overflow-hidden rounded-xl border border-white/15 bg-white md:grid-cols-[19rem_1fr]">
+          <aside className="border-b border-slate-200 bg-[#f4f6fa] p-4 md:border-b-0 md:border-r">
+            <h2 className="font-bold text-[#0B192C]">Direct Messages</h2>
             <div className="mt-3 max-h-[55vh] space-y-1 overflow-y-auto">
               {contacts.map((contact) => (
                 <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
@@ -357,6 +407,7 @@ export default function DirectChat() {
                     <RoleBadge role={contact.role} />
                     <span className="mt-1 block text-[10px] text-slate-500">{contact.follower_count} followers · {contact.following_count} following</span>
                   </span>
+                  {unreadCountFor(contact.id) > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-black text-[#0B192C]">{unreadCountFor(contact.id)}</span>}
                 </button>
               ))}
               {contacts.length === 0 && <p className="mt-4 text-sm text-slate-500">Choose any suggested account to start a conversation.</p>}

@@ -1,12 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { ShoppingCart } from "lucide-react";
 import { readCart } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
 
 export default function FloatingCart() {
+  return (
+    <Suspense fallback={null}>
+      <FloatingCartContent />
+    </Suspense>
+  );
+}
+
+function FloatingCartContent() {
+  const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   const [itemCount, setItemCount] = useState(0);
 
@@ -35,7 +45,7 @@ export default function FloatingCart() {
     };
   }, []);
 
-  if (!visible) return null;
+  if (!visible || pathname === "/fyp") return null;
 
   return (
     <Link

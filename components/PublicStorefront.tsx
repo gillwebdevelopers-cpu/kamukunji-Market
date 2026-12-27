@@ -13,6 +13,7 @@ import AddToCartButton from "@/components/AddToCartButton";
 type Shop = {
   id: string;
   owner_id: string;
+  subscription_expires_at: string | null;
   name: string;
   slug: string;
   street: string;
@@ -59,7 +60,14 @@ type EngagementSummary = {
   favorite_count: number;
   comment_count: number;
 };
-type StorefrontVideoPost = { id: string; product_id: string; video_url: string; created_at: string };
+type StorefrontVideoPost = {
+  id: string;
+  product_id: string;
+  video_url: string;
+  thumbnail_url: string | null;
+  featured_text: string | null;
+  created_at: string;
+};
 type ProductRatingRow = {
   target_id: string;
   average_rating: number;
@@ -123,7 +131,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       const { data, error: queryError } = await supabase
         .from("shops")
         .select(
-          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number,map_latitude,map_longitude",
+          "id,owner_id,name,slug,street,building_name,floor_number,stall_number,theme_config,is_physically_open,is_verified,subscription_expires_at,logo_url,storefront_image_url,hero_banner_url,slogan,whatsapp_number,map_latitude,map_longitude",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -139,6 +147,11 @@ export default function PublicStorefront({ slug }: { slug: string }) {
       if (authError) throw authError;
       const ownerView = authData.session?.user?.id === data.owner_id;
       setIsOwner(ownerView);
+      if (data.subscription_expires_at && new Date(data.subscription_expires_at) < new Date() && !ownerView) {
+        setError("This stall is currently hidden while its subscription is expired.");
+        setLoading(false);
+        return;
+      }
 
       const productsQuery = supabase
         .from("products")
@@ -178,7 +191,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
         : { data: [], error: null };
       if (productRatingError) throw productRatingError;
       const { data: videoPostData, error: videoPostError } = await supabase.from("video_posts")
-        .select("id,product_id,video_url,created_at").eq("shop_id", data.id).eq("status", "published")
+        .select("id,product_id,video_url,thumbnail_url,featured_text,created_at").eq("shop_id", data.id).eq("status", "published")
         .order("created_at", { ascending: false });
       if (videoPostError) throw videoPostError;
       const { data: engagementData, error: engagementError } = visibleProducts.length
@@ -349,6 +362,12 @@ export default function PublicStorefront({ slug }: { slug: string }) {
   return (
     <main className="min-h-screen px-3 py-4 pb-24 sm:px-6" style={{ backgroundColor: background, color: textColor }}>
       <div className="mx-auto max-w-6xl">
+        {isOwner && shop.subscription_expires_at && new Date(shop.subscription_expires_at) < new Date() && (
+          <div role="alert" className="mb-4 rounded-lg border-2 border-red-700 bg-red-50 px-4 py-3 text-sm font-bold text-red-900">
+            Your subscription has expired — your stall is currently hidden from public buyers until you renew.
+            <Link href="/dashboard#billing" className="ml-2 underline">Renew subscription</Link>
+          </div>
+        )}
         {counterError && (
           <p role="status" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
             Live counters could not refresh: {counterError}
@@ -428,29 +447,27 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                 <FollowShopButton shopId={shop.id} shopSlug={shop.slug} compact />
               </div>
             )}
-            {isOwner && (
-              <div className="rounded-lg border border-white/30 bg-black/40 p-3 text-white">
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <p className="text-xs"><strong className="block text-base">{social.follower_count}</strong>Followers</p>
-                  <p className="text-xs"><strong className="block text-base">{social.following_count}</strong>Following</p>
-                  <p className="text-xs"><strong className="block text-base">{social.total_like_count}</strong>Total likes</p>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void copyShopLink()} className="inline-flex items-center gap-1 rounded bg-white px-3 py-2 text-xs font-bold text-[#0B192C]">
-                    <Copy className="h-3.5 w-3.5" /> Copy Link
-                  </button>
-                  <button type="button" onClick={() => void downloadQrCode()} className="inline-flex items-center gap-1 rounded bg-amber-400 px-3 py-2 text-xs font-bold text-[#0B192C]">
-                    <Download className="h-3.5 w-3.5" /> Download QR
-                  </button>
-                </div>
-                {linkNotice && <p role="status" className="mt-2 text-xs">{linkNotice}</p>}
-                {mostLikedVideo && (
+            <div className="rounded-lg border border-white/30 bg-black/40 p-3 text-white">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <p className="text-xs"><strong className="block text-base">{social.follower_count}</strong>Followers</p>
+                <p className="text-xs"><strong className="block text-base">{social.following_count}</strong>Following</p>
+                <p className="text-xs"><strong className="block text-base">{social.total_like_count}</strong>Total Likes</p>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => void copyShopLink()} className="inline-flex items-center gap-1 rounded bg-white px-3 py-2 text-xs font-bold text-[#0B192C]">
+                  <Copy className="h-3.5 w-3.5" /> Copy Link
+                </button>
+                <button type="button" onClick={() => void downloadQrCode()} className="inline-flex items-center gap-1 rounded bg-amber-400 px-3 py-2 text-xs font-bold text-[#0B192C]">
+                  <Download className="h-3.5 w-3.5" /> Download QR Code
+                </button>
+              </div>
+              {linkNotice && <p role="status" className="mt-2 text-xs">{linkNotice}</p>}
+              {isOwner && mostLikedVideo && (
                   <p className="mt-2 inline-flex rounded-full bg-amber-300 px-2 py-1 text-[10px] font-black text-[#0B192C]">
                     Most Liked Video · {engagement[mostLikedVideo.product_id]?.like_count ?? 0} likes
                   </p>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <div className="relative z-10 flex items-center justify-center p-2 sm:p-5 md:p-8">
@@ -459,7 +476,12 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                 {featureVideoUrl ? (
                   <video
                     src={featureVideoUrl}
-                    poster={featureProduct.images?.[0] ?? undefined}
+                    poster={publicVideoPost?.thumbnail_url ?? undefined}
+                    onLoadedMetadata={(event) => {
+                      if (publicVideoPost && !publicVideoPost.thumbnail_url && event.currentTarget.duration > 0.1) {
+                        event.currentTarget.currentTime = 0.1;
+                      }
+                    }}
                     className="absolute inset-0 h-full w-full object-cover"
                     autoPlay
                     muted
@@ -478,7 +500,7 @@ export default function PublicStorefront({ slug }: { slug: string }) {
                   <span className="text-[9px] font-bold uppercase tracking-wider text-amber-300 sm:text-xs">
                     {fypVideoProduct ? "For You" : "Product preview"}
                   </span>
-                  <h2 className="mt-1 line-clamp-2 text-xs font-bold sm:text-base">{featureProduct.title}</h2>
+                  <h2 className="mt-1 line-clamp-2 text-xs font-bold sm:text-base">{publicVideoPost?.featured_text || featureProduct.title}</h2>
                   <p className="mt-1 text-[10px] font-bold text-amber-300 sm:text-sm">
                     KES {Number(featureProduct.retail_price).toLocaleString()}
                   </p>
@@ -577,12 +599,17 @@ export default function PublicStorefront({ slug }: { slug: string }) {
         )}
       </div>
       {isOwner && (
-        <Link
-          href="/dashboard"
-          className="fixed bottom-20 right-4 z-30 rounded-lg bg-[#0B192C] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 sm:right-6"
-        >
-          Edit in Seller Admin
-        </Link>
+        <div className="fixed bottom-20 right-3 z-30 flex max-w-[calc(100vw-1.5rem)] flex-wrap justify-end gap-2 sm:right-6">
+          <Link href="/dashboard/products/new" className="rounded-lg bg-[#F59E0B] px-3 py-2.5 text-xs font-black text-[#0B192C] shadow-lg sm:px-4 sm:text-sm">
+            + Add Product
+          </Link>
+          <Link href="/dashboard/videos/new" className="rounded-lg bg-[#F59E0B] px-3 py-2.5 text-xs font-black text-[#0B192C] shadow-lg sm:px-4 sm:text-sm">
+            + Add Video Post
+          </Link>
+          <Link href="/dashboard" className="rounded-lg bg-[#0B192C] px-3 py-2.5 text-xs font-semibold text-white shadow-lg sm:px-4 sm:text-sm">
+            Edit in Seller Admin
+          </Link>
+        </div>
       )}
     </main>
   );

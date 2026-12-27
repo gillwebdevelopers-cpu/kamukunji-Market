@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { uploadFileWithProgress } from "@/lib/storage-upload";
+import { useBackgroundUploads } from "@/components/BackgroundUploadProvider";
 
 const categories = [
   "Utensils & Kitchenware",
@@ -14,12 +16,31 @@ const categories = [
   "Hardware & Jua Kali",
   "Cosmetics & Hair",
   "Baby Items & Toys",
+  "Others (Specify)",
+];
+const counties = [
+  "Baringo", "Bomet", "Bungoma", "Busia", "Elgeyo-Marakwet", "Embu", "Garissa", "Homa Bay",
+  "Isiolo", "Kajiado", "Kakamega", "Kericho", "Kiambu", "Kilifi", "Kirinyaga", "Kisii",
+  "Kisumu", "Kitui", "Kwale", "Laikipia", "Lamu", "Machakos", "Makueni", "Mandera",
+  "Marsabit", "Meru", "Migori", "Mombasa", "Murang'a", "Nairobi", "Nakuru", "Nandi",
+  "Narok", "Nyamira", "Nyandarua", "Nyeri", "Samburu", "Siaya", "Taita-Taveta", "Tana River",
+  "Tharaka-Nithi", "Trans Nzoia", "Turkana", "Uasin Gishu", "Vihiga", "Wajir", "West Pokot",
+];
+const subCounties = [
+  "Dagoretti North", "Dagoretti South", "Embakasi Central", "Embakasi East", "Embakasi North",
+  "Embakasi South", "Embakasi West", "Kamukunji", "Kasarani", "Kibra", "Lang'ata", "Mathare",
+  "Roysambu", "Starehe", "Westlands",
+];
+const towns = [
+  "Nairobi", "Mombasa", "Kisumu", "Nakuru", "Eldoret", "Thika", "Kitale", "Malindi", "Naivasha",
+  "Meru", "Nyeri", "Machakos", "Kakamega", "Kisii", "Garissa", "Kampala", "Dar es Salaam",
 ];
 
 type ShopOption = { id: string; name: string };
 
 export default function ProductUploadForm() {
   const router = useRouter();
+  const { startUpload } = useBackgroundUploads();
   const [userId, setUserId] = useState("");
   const [shop, setShop] = useState<ShopOption | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -27,11 +48,21 @@ export default function ProductUploadForm() {
   const photoPreviewsRef = useRef<string[]>([]);
   const [specifications, setSpecifications] = useState<Array<{ key: string; value: string }>>([]);
   const [transportRates, setTransportRates] = useState<Array<{
+    country: string;
     county: string;
     subCounty: string;
     town: string;
     priceKes: string;
   }>>([]);
+  const [transportDraft, setTransportDraft] = useState({
+    country: "Kenya",
+    county: "",
+    subCounty: "",
+    town: "",
+    priceKes: "0",
+  });
+  const [category, setCategory] = useState("");
+  const [customCategory, setCustomCategory] = useState("");
   const [video, setVideo] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -98,22 +129,17 @@ export default function ProductUploadForm() {
   }, []);
 
   function choosePhotos(files: FileList | null) {
-    const selected = Array.from(files ?? []);
-    photoPreviewsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    photoPreviewsRef.current = [];
-    if (selected.length > 5) {
-      setError("Choose between 1 and 5 product photos.");
-      setPhotos([]);
-      setPhotoPreviews([]);
+    const selected = [...photos, ...Array.from(files ?? [])];
+    if (selected.length > 20) {
+      setError("Choose no more than 20 product photos.");
       return;
     }
     if (selected.some((file) => !file.type.startsWith("image/"))) {
       setError("Only image files can be used as product photos.");
-      setPhotos([]);
-      setPhotoPreviews([]);
       return;
     }
     setError("");
+    photoPreviewsRef.current.forEach((url) => URL.revokeObjectURL(url));
     const previews = selected.map((photo) => URL.createObjectURL(photo));
     photoPreviewsRef.current = previews;
     setPhotoPreviews(previews);
@@ -123,8 +149,8 @@ export default function ProductUploadForm() {
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!shop || !userId) return;
-    if (photos.length < 1 || photos.length > 5) {
-      setError("Add between 1 and 5 product photos before publishing.");
+    if (photos.length < 1 || photos.length > 20) {
+      setError("Add between 1 and 20 product photos before publishing.");
       return;
     }
     if (!video) {
@@ -164,64 +190,63 @@ export default function ProductUploadForm() {
       }
       const specificationValues = Object.fromEntries(specificationEntries);
       if (transportRates.some((rate) =>
-        !rate.county.trim() || !rate.subCounty.trim() || !rate.town.trim()
+        !rate.country.trim() || !rate.county.trim() || !rate.subCounty.trim() || !rate.town.trim()
         || !Number.isFinite(Number(rate.priceKes)) || Number(rate.priceKes) < 0,
       )) {
         throw new Error("Complete every transport town and enter a non-negative delivery price.");
       }
 
-      const imageUrls: string[] = [];
-      for (const photo of photos) {
-        const path = `${userId}/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-        const { error: uploadError } = await supabase.storage
-          .from("product-images")
-          .upload(path, photo, { contentType: photo.type, upsert: false });
-        if (uploadError) throw uploadError;
-        imageUrls.push(
-          supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl,
+      const selectedCategory = category === "Others (Specify)"
+        ? customCategory.trim()
+        : category;
+      if (!selectedCategory) throw new Error("Enter a name for the custom product category.");
+
+      const totalBytes = [...photos, video].reduce((total, file) => total + file.size, 0);
+      startUpload("Product upload", async (reportProgress) => {
+        let completedBytes = 0;
+        const imageUrls: string[] = [];
+        for (const photo of photos) {
+          const path = `${userId}/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+          imageUrls.push(await uploadFileWithProgress("product-images", path, photo, (loaded) =>
+            reportProgress(((completedBytes + loaded) / totalBytes) * 100),
+          ));
+          completedBytes += photo.size;
+        }
+        const videoPath = `${userId}/${crypto.randomUUID()}-${video.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+        const videoUrl = await uploadFileWithProgress("verification-videos", videoPath, video, (loaded) =>
+          reportProgress(((completedBytes + loaded) / totalBytes) * 100),
         );
-      }
-
-      const videoPath = `${userId}/${crypto.randomUUID()}-${video.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-      const { error: videoUploadError } = await supabase.storage
-        .from("verification-videos")
-        .upload(videoPath, video, { contentType: video.type, upsert: false });
-      if (videoUploadError) throw videoUploadError;
-      const videoUrl = supabase.storage
-        .from("verification-videos")
-        .getPublicUrl(videoPath).data.publicUrl;
-
-      const { data: createdProduct, error: insertError } = await supabase.from("products").insert({
-        shop_id: shop.id,
-        title,
-        category: String(formData.get("category") ?? ""),
-        retail_price: retailPrice,
-        wholesale_price: wholesalePrice,
-        minimum_order_quantity: minimumOrderQuantity,
-        description,
-        specifications: specificationValues,
-        in_stock: true,
-        images: imageUrls,
-        image_urls: imageUrls,
-        verification_video_url: videoUrl,
-        verification_status: "pending",
-        is_fyp_post: false,
-      }).select("id").single();
-      if (insertError) throw insertError;
-      const rates = transportRates.map((rate) => ({
-        product_id: createdProduct.id,
-        county: rate.county.trim(),
-        sub_county: rate.subCounty.trim(),
-        town: rate.town.trim(),
-        price_kes: Number(rate.priceKes),
-      })).filter((rate) => rate.county && rate.sub_county && rate.town);
-      if (rates.length) {
-        const { error: ratesError } = await supabase.from("product_transport_rates").insert(rates);
-        if (ratesError) throw ratesError;
-      }
-
-      router.push("/dashboard");
-      router.refresh();
+        const { data: createdProduct, error: insertError } = await supabase.from("products").insert({
+          shop_id: shop.id,
+          title,
+          category: selectedCategory,
+          retail_price: retailPrice,
+          wholesale_price: wholesalePrice,
+          minimum_order_quantity: minimumOrderQuantity,
+          description,
+          specifications: specificationValues,
+          in_stock: true,
+          images: imageUrls,
+          image_urls: imageUrls,
+          verification_video_url: videoUrl,
+          verification_status: "pending",
+          is_fyp_post: false,
+        }).select("id").single();
+        if (insertError) throw insertError;
+        const rates = transportRates.map((rate) => ({
+          product_id: createdProduct.id,
+          country: rate.country.trim(),
+          county: rate.county.trim(),
+          sub_county: rate.subCounty.trim(),
+          town: rate.town.trim(),
+          price_kes: Number(rate.priceKes),
+        }));
+        if (rates.length) {
+          const { error: ratesError } = await supabase.from("product_transport_rates").insert(rates);
+          if (ratesError) throw ratesError;
+        }
+      });
+      router.push("/");
     } catch (submitError) {
       const errorMessage = submitError instanceof Error
         ? submitError.message
@@ -273,7 +298,8 @@ export default function ProductUploadForm() {
                   <select
                     name="category"
                     required
-                    defaultValue=""
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
                     className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-[#F59E0B]"
                   >
                     <option value="" disabled>Select a category</option>
@@ -282,6 +308,13 @@ export default function ProductUploadForm() {
                     ))}
                   </select>
                 </label>
+                {category === "Others (Specify)" && (
+                  <label className="block text-sm font-medium text-slate-700">
+                    Specify your category
+                    <input required value={customCategory} onChange={(event) => setCustomCategory(event.target.value)}
+                      maxLength={80} className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3" />
+                  </label>
+                )}
                 <div className="grid gap-5 sm:grid-cols-3">
                   {[
                     ["retail_price", "Retail price (KES)", "0.01"],
@@ -366,37 +399,61 @@ export default function ProductUploadForm() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-semibold text-[#0B192C]">Transport fees by town</h2>
-                    <p className="mt-1 text-xs text-slate-600">Add a county, sub-county, town, and delivery price for each route.</p>
+                    <p className="mt-1 text-xs text-slate-600">Select a country and location, enter the transport fee, then save each town.</p>
                   </div>
-                  <button type="button" onClick={() => setTransportRates((current) => [
-                    ...current, { county: "", subCounty: "", town: "", priceKes: "0" },
-                  ])} className="rounded bg-[#F59E0B] px-3 py-2 text-xs font-bold text-[#0B192C]">
-                    + Add town
-                  </button>
                 </div>
+                <div className="grid gap-2 sm:grid-cols-5">
+                  <label className="text-xs font-semibold text-slate-600">Country
+                    <select value={transportDraft.country} onChange={(event) => setTransportDraft((current) => ({
+                      ...current, country: event.target.value, county: "", subCounty: "", town: "",
+                    }))}
+                      className="mt-1 w-full border border-slate-300 bg-white px-2 py-2 text-sm">
+                      {["Kenya", "Uganda", "Tanzania", "Rwanda", "Ethiopia"].map((countryOption) =>
+                        <option key={countryOption}>{countryOption}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-600">County
+                    <input list="delivery-counties" value={transportDraft.county} onChange={(event) => setTransportDraft((current) => ({
+                      ...current, county: event.target.value, subCounty: "", town: "",
+                    }))}
+                      className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
+                    <datalist id="delivery-counties">{counties.map((countyName) => <option key={countyName} value={countyName} />)}</datalist>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-600">Sub-County
+                    <input list="delivery-sub-counties" value={transportDraft.subCounty} onChange={(event) => setTransportDraft((current) => ({
+                      ...current, subCounty: event.target.value, town: "",
+                    }))}
+                      className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
+                    <datalist id="delivery-sub-counties">{subCounties.map((name) => <option key={name} value={name} />)}</datalist>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-600">Town
+                    <input list="delivery-towns" value={transportDraft.town} onChange={(event) => setTransportDraft((current) => ({ ...current, town: event.target.value }))}
+                      className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
+                    <datalist id="delivery-towns">{towns.map((name) => <option key={name} value={name} />)}</datalist>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-600">Transport Price (KES)
+                    <input type="number" min="0" step="1" value={transportDraft.priceKes}
+                      onChange={(event) => setTransportDraft((current) => ({ ...current, priceKes: event.target.value }))}
+                      className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
+                  </label>
+                </div>
+                <button type="button" onClick={() => {
+                  if (!transportDraft.country.trim() || !transportDraft.county.trim() || !transportDraft.subCounty.trim()
+                    || !transportDraft.priceKes.trim()
+                    || !transportDraft.town.trim() || !Number.isFinite(Number(transportDraft.priceKes))
+                    || Number(transportDraft.priceKes) < 0) {
+                    setError("Complete the country, county, sub-county, town, and transport fee before saving.");
+                    return;
+                  }
+                  setError("");
+                  setTransportRates((current) => [...current, transportDraft]);
+                  setTransportDraft((current) => ({ ...current, county: "", subCounty: "", town: "", priceKes: "0" }));
+                }} className="rounded bg-[#F59E0B] px-3 py-2 text-xs font-bold text-[#0B192C]">+ Save Town</button>
                 {transportRates.map((rate, index) => (
-                  <div key={index} className="grid gap-2 sm:grid-cols-5">
-                    {([
-                      ["County", "county"],
-                      ["Sub-county", "subCounty"],
-                      ["Town", "town"],
-                    ] as const).map(([label, key]) => (
-                      <label key={key} className="text-xs font-semibold text-slate-600">
-                        {label}
-                        <input required value={rate[key]} onChange={(event) => setTransportRates((current) =>
-                          current.map((item, row) => row === index ? { ...item, [key]: event.target.value } : item),
-                        )} className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
-                      </label>
-                    ))}
-                    <label className="text-xs font-semibold text-slate-600">
-                      Fee (KES)
-                      <input type="number" min="0" step="1" required value={rate.priceKes}
-                        onChange={(event) => setTransportRates((current) =>
-                          current.map((item, row) => row === index ? { ...item, priceKes: event.target.value } : item),
-                        )} className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm" />
-                    </label>
+                  <div key={`${rate.country}-${rate.county}-${rate.subCounty}-${rate.town}-${index}`} className="flex items-center justify-between gap-3 rounded bg-amber-50 px-3 py-2 text-sm">
+                    <span>{rate.country} · {rate.county} · {rate.subCounty} · {rate.town} — KES {Number(rate.priceKes).toLocaleString()}</span>
                     <button type="button" onClick={() => setTransportRates((current) => current.filter((_, row) => row !== index))}
-                      className="self-end px-3 py-2 text-xs font-semibold text-red-700">Remove</button>
+                      className="shrink-0 text-xs font-semibold text-red-700">Remove</button>
                   </div>
                 ))}
               </section>
@@ -404,16 +461,25 @@ export default function ProductUploadForm() {
               <section className="rounded-lg border border-[#e9e4d8] p-5 sm:p-6">
                 <h2 className="font-semibold text-[#0B192C]">Step A · Product photos</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-600">
-                  Upload 1–5 high-quality photos from your phone gallery.
+                  Upload up to 20 high-quality photos, or take a picture with your camera.
                 </p>
                 <input
-                  required
                   type="file"
                   accept="image/*"
                   multiple
-                  onChange={(event) => choosePhotos(event.target.files)}
+                  onChange={(event) => {
+                    choosePhotos(event.target.files);
+                    event.currentTarget.value = "";
+                  }}
                   className="mt-4 block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-amber-100 file:px-4 file:py-2 file:font-semibold file:text-[#0B192C]"
                 />
+                <label className="mt-3 inline-flex cursor-pointer rounded-lg border border-[#0B192C] px-4 py-2 text-sm font-bold text-[#0B192C]">
+                  Take a Picture
+                  <input type="file" accept="image/*" capture="environment" onChange={(event) => {
+                    choosePhotos(event.target.files);
+                    event.currentTarget.value = "";
+                  }} className="sr-only" />
+                </label>
                 {photoPreviews.length > 0 && (
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                     {photoPreviews.map((url, index) => (
@@ -460,7 +526,7 @@ export default function ProductUploadForm() {
               )}
               <button
                 type="submit"
-                disabled={loading || busy || !video || photos.length < 1 || photos.length > 5}
+                disabled={loading || busy || !video || photos.length < 1 || photos.length > 20}
                 className="w-full rounded-lg bg-[#F59E0B] px-5 py-3.5 font-bold text-[#0B192C] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Uploading product…" : "Publish Product"}

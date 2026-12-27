@@ -43,6 +43,7 @@ type PlatformSettings = {
   free_trial_days: number;
   home_hero_image_url: string | null;
   platform_commission_percent: number;
+  launch_promo_active: boolean;
 };
 
 type AdminNotification = {
@@ -94,7 +95,7 @@ export default function AdminDashboard() {
           .order("name"),
         supabase
           .from("platform_settings")
-          .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
+          .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent,launch_promo_active")
           .eq("id", 1)
           .single(),
         supabase
@@ -185,7 +186,7 @@ export default function AdminDashboard() {
         free_trial_days: freeTrialDays,
       })
       .eq("id", settings.id)
-      .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
+      .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent,launch_promo_active")
       .single();
 
     if (updateError) {
@@ -197,6 +198,33 @@ export default function AdminDashboard() {
       setTrialDays(String(updatedSettings.free_trial_days));
       setHeroImageUrl(updatedSettings.home_hero_image_url ?? "");
       setNotice("Subscription settings saved.");
+    }
+    setBusy("");
+  }
+
+  async function activateLaunchPromo() {
+    if (!settings) return;
+    setBusy("promo");
+    setError("");
+    setNotice("");
+    const { data, error: updateError } = await supabase
+      .from("platform_settings")
+      .update({
+        free_shops_remaining: 200,
+        free_trial_days: 365,
+        launch_promo_active: true,
+      })
+      .eq("id", settings.id)
+      .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent,launch_promo_active")
+      .single();
+    if (updateError) {
+      setError(updateError.message);
+    } else {
+      const updatedSettings = data as PlatformSettings;
+      setSettings(updatedSettings);
+      setFreeShops(String(updatedSettings.free_shops_remaining));
+      setTrialDays(String(updatedSettings.free_trial_days));
+      setNotice("The 200-stall, 12-month launch promotion is active.");
     }
     setBusy("");
   }
@@ -227,7 +255,7 @@ export default function AdminDashboard() {
         .from("platform_settings")
         .update({ home_hero_image_url: imageUrl })
         .eq("id", settings.id)
-        .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent")
+        .select("id,free_shops_remaining,free_trial_days,home_hero_image_url,platform_commission_percent,launch_promo_active")
         .single();
       if (updateError) throw updateError;
 
@@ -437,6 +465,14 @@ export default function AdminDashboard() {
                   {busy === "settings" ? "Saving…" : "Save settings"}
                 </button>
               </div>
+              <button
+                type="button"
+                disabled={busy === "promo"}
+                onClick={() => void activateLaunchPromo()}
+                className="mt-4 rounded-lg border-2 border-amber-600 bg-amber-100 px-5 py-3 text-sm font-black text-[#0B192C] disabled:opacity-60"
+              >
+                {busy === "promo" ? "Activating promotion…" : "Activate 200 Free Stalls (12 Months / 365 Days)"}
+              </button>
               <div className="mt-6 border-t border-slate-200 pt-5">
                 <label className="block text-sm font-medium text-[#343c36]">
                   Homepage hero image

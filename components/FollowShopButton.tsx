@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserRoundPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { recordMarketInterest } from "@/lib/interest";
 
@@ -95,7 +95,7 @@ export default function FollowShopButton({
               <img src={avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
             ) : <span aria-hidden="true" className="font-black">{shopSlug.slice(0, 1).toUpperCase()}</span>}
             <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#F59E0B] text-[#0B192C]">
-              <UserRoundPlus aria-hidden="true" className="h-3 w-3" />
+              <Plus aria-hidden="true" className="h-3 w-3" />
             </span>
           </>
         ) : busy ? "…" : following ? "Following" : "Follow"}

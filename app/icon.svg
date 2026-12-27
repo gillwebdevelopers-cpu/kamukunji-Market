@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Kamukunji Market K-Shutter Location Pin</title>
+  <path d="M32 3C16 3 4 15.3 4 30.8 4 47.7 32 62 32 62s28-14.3 28-31.2C60 15.3 48 3 32 3Z" fill="#0B192C" stroke="#F59E0B" stroke-width="3"/>
+  <path d="M15 22h34v6H15z" fill="#F59E0B"/>
+  <path d="M17 28h30v20H17z" fill="#fff"/>
+  <path d="M17 32h30m-30 4h30m-30 4h30m-30 4h30" stroke="#94A3B8" stroke-width="1.5"/>
+  <path d="M15 21h34l-4-8H19z" fill="#F59E0B"/>
+  <path d="M22 13v8m7-8v8m7-8v8m7-8v8" stroke="#fff" stroke-width="2"/>
+  <path d="M23 31v15m0-7.5 13-13m-13 13 13 7.5" fill="none" stroke="#0B192C" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
+</svg>

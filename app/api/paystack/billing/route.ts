@@ -74,6 +74,7 @@ export async function POST(request: Request) {
   const reference = `BILL_${Date.now()}_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
   const { error: insertError } = await admin.from("platform_billing_payments").insert({
     shop_id: shop.id,
+    user_id: authData.user.id,
     owner_id: authData.user.id,
     billing_type: billingType,
     amount_kes: amount,

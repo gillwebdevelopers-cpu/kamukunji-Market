@@ -4,6 +4,7 @@ import Navbar, { BottomNavigation, NavigationProvider } from "@/components/Navba
 import { MarketplaceUIProvider } from "@/components/MarketplaceUIProvider";
 import CookieBanner from "@/components/CookieBanner";
 import FloatingCart from "@/components/FloatingCart";
+import BackgroundUploadProvider from "@/components/BackgroundUploadProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -31,10 +32,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col pb-16">
         <NavigationProvider>
           <MarketplaceUIProvider>
-            <Navbar />
-            <FloatingCart />
-            {children}
-            <CookieBanner />
+            <BackgroundUploadProvider>
+              <Navbar />
+              <FloatingCart />
+              {children}
+              <CookieBanner />
+            </BackgroundUploadProvider>
           </MarketplaceUIProvider>
           <BottomNavigation />
         </NavigationProvider>

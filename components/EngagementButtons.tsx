@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { recordMarketInterest } from "@/lib/interest";
 import { recordProductInteraction } from "@/lib/interactions";
+import ReviewSection from "@/components/ReviewSection";
 
 type Summary = {
   like_count: number;
@@ -22,12 +23,14 @@ export default function EngagementButtons({
   category,
   compact = false,
   vertical = false,
+  commentsInDrawer = false,
 }: {
   productId: string;
   productTitle: string;
   category: string;
   compact?: boolean;
   vertical?: boolean;
+  commentsInDrawer?: boolean;
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(false);
@@ -37,6 +40,7 @@ export default function EngagementButtons({
     share_count: 0, favorite_count: 0,
   });
   const [error, setError] = useState("");
+  const [commentsOpen, setCommentsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -118,6 +122,10 @@ export default function EngagementButtons({
   }
 
   async function openComments() {
+    if (commentsInDrawer) {
+      setCommentsOpen(true);
+      return;
+    }
     const { data, error: authError } = await supabase.auth.getSession();
     if (authError) {
       setError(authError.message);
@@ -166,6 +174,20 @@ export default function EngagementButtons({
         </button>
       </div>
       {error && <p role="status" className={`mt-1 text-xs ${compact ? "text-white/80" : "text-slate-600"}`}>{error}</p>}
+      {commentsOpen && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/65" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setCommentsOpen(false);
+        }}>
+          <section role="dialog" aria-modal="true" aria-label={`Comments for ${productTitle}`} className="max-h-[85dvh] w-full max-w-3xl animate-[drawer-up_180ms_ease-out] overflow-y-auto rounded-t-2xl bg-slate-50 p-4 pb-8 shadow-2xl sm:p-7">
+            <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-300" />
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-lg font-black text-[#0B192C]">{productTitle} · Comments</h2>
+              <button type="button" onClick={() => setCommentsOpen(false)} className="rounded-full bg-[#0B192C] px-4 py-2 text-sm font-bold text-white">Close</button>
+            </div>
+            <ReviewSection target="product" targetId={productId} productCategory={category} />
+          </section>
+        </div>
+      )}
     </div>
   );
 }

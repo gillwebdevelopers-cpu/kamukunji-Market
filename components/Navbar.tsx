@@ -6,6 +6,7 @@ import {
   createContext,
   Suspense,
   useContext,
+  useRef,
   useEffect,
   useState,
   type FormEvent,
@@ -214,7 +215,7 @@ function KamukunjiLogo() {
         <path d="M18 27h20v14H18z" fill="#fff" />
         <path d="M18 30h20m-20 3h20m-20 3h20m-20 3h20" stroke="#94A3B8" strokeWidth="1.2" />
         <path d="M13 18h30M21 15v3m14-3v3" stroke="#F59E0B" strokeWidth="2" strokeLinecap="square" />
-        <path d="M22 29v11m0-5.5 10-10m-10 10 10 5.5" stroke="#1D4ED8" strokeWidth="3.4" strokeLinecap="square" strokeLinejoin="miter" />
+        <path d="M22 29v11m0-5.5 10-10m-10 10 10 5.5" stroke="#0B192C" strokeWidth="3.4" strokeLinecap="square" strokeLinejoin="miter" />
       </svg>
       <span className="leading-none">
         <span
@@ -241,6 +242,7 @@ function NavbarContent() {
   const [accountError, setAccountError] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const { stallDrawerOpen, setStallDrawerOpen } = useNavigationDrawer();
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -304,6 +306,21 @@ function NavbarContent() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const closeOnOutside = (event: MouseEvent | TouchEvent) => {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", closeOnOutside);
+    document.addEventListener("touchstart", closeOnOutside);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutside);
+      document.removeEventListener("touchstart", closeOnOutside);
+    };
+  }, [accountMenuOpen]);
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = searchQuery.trim();
@@ -326,7 +343,9 @@ function NavbarContent() {
     setAccountMenuOpen(false);
   }
 
-  const accountLabel = account ? "My Stall" : "Account";
+  const accountLabel = account?.role === "buyer_seller" || account?.role === "super_admin"
+    ? "My Stall"
+    : "Account";
 
   return (
     <>
@@ -386,7 +405,7 @@ function NavbarContent() {
               >
                 <MessageCircle aria-hidden="true" className="h-5 w-5" />
               </Link>
-              <div className="relative">
+              <div ref={accountMenuRef} className="relative">
               <button
                 type="button"
                 aria-expanded={accountMenuOpen}
@@ -430,7 +449,7 @@ function NavbarContent() {
             <div className="mx-auto mb-4 h-1 w-10 rounded-md bg-slate-300" />
             <div className="mb-3 flex items-center justify-between">
               <h2 id="stall-drawer-title" className="text-lg font-bold text-[#0B192C]">
-                My Stall
+                {accountLabel}
               </h2>
               <button
                 type="button"
@@ -467,6 +486,43 @@ export function BottomNavigation() {
 function BottomNavigationContent() {
   const pathname = usePathname();
   const { setStallDrawerOpen } = useNavigationDrawer();
+  const [accountLabel, setAccountLabel] = useState("Account");
+
+  useEffect(() => {
+    let active = true;
+    async function loadAccountLabel(userId?: string | null) {
+      let currentUserId = userId;
+      if (currentUserId === undefined) {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        currentUserId = data.session?.user?.id ?? null;
+      }
+      if (!currentUserId) {
+        if (active) setAccountLabel("Account");
+        return;
+      }
+      const { data: profile, error } = await supabase.from("profiles")
+        .select("role").eq("id", currentUserId).maybeSingle();
+      if (error) throw error;
+      if (active) setAccountLabel(
+        profile?.role === "buyer_seller" || profile?.role === "super_admin" ? "My Stall" : "Account",
+      );
+    }
+    void loadAccountLabel().catch((loadError: unknown) => {
+      console.error("Could not load the navigation account label:", loadError);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      queueMicrotask(() => {
+        void loadAccountLabel(session?.user?.id ?? null).catch((loadError: unknown) =>
+          console.error("Could not update the navigation account label:", loadError),
+        );
+      });
+    });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   return (
     <nav
@@ -492,7 +548,7 @@ function BottomNavigationContent() {
         className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-300 hover:text-amber-300 sm:text-xs"
       >
         <UserRound aria-hidden="true" className="h-5 w-5" />
-        <span>My Stall</span>
+        <span>{accountLabel}</span>
       </button>
     </nav>
   );
