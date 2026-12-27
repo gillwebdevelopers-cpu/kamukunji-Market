@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     billing_type: billingType,
     amount_kes: amount,
     reference,
+    paystack_reference: reference,
     status: "pending",
   });
   if (insertError) {

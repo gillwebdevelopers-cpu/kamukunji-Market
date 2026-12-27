@@ -9,6 +9,7 @@ import { useBackgroundUploads } from "@/components/BackgroundUploadProvider";
 
 type ProductOption = { id: string; title: string; category: string };
 type FeaturedType = "product" | "new_arrival" | "other";
+const MAX_VIDEO_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 async function captureVideoFrame(file: File) {
   const url = URL.createObjectURL(file);
@@ -112,8 +113,10 @@ export default function VideoPostUploadForm() {
 
   async function chooseVideo(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("video/") || file.size > 150 * 1024 * 1024) {
-      setError("Choose a video no larger than 150 MB.");
+    if (!file.type.startsWith("video/") || file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setVideo(null);
+      setThumbnail(null);
+      setError("Choose a video no larger than 50 MB (up to 3 minutes).");
       return;
     }
     setError("");
@@ -141,6 +144,10 @@ export default function VideoPostUploadForm() {
     event.preventDefault();
     if (!video || !productId || !userId || !shopId) {
       setError("Choose an approved product and public video before posting.");
+      return;
+    }
+    if (video.size > MAX_VIDEO_UPLOAD_BYTES || (audio && audio.size > MAX_VIDEO_UPLOAD_BYTES)) {
+      setError("Each video or audio upload must be no larger than 50 MB.");
       return;
     }
     const customFeaturedText = featuredText.trim();
@@ -236,7 +243,7 @@ export default function VideoPostUploadForm() {
               </>
             )}
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-slate-700">Select a video (3 minutes max, 150 MB max)
+              <label className="block text-sm font-semibold text-slate-700">Select a video (50 MB max, up to 3 minutes)
                 <input type="file" accept="video/*" onChange={(event) => void chooseVideo(event.target.files?.[0])}
                   className="mt-2 block w-full text-sm file:mr-3 file:border-0 file:bg-amber-100 file:px-4 file:py-2 file:font-bold" />
               </label>
@@ -264,7 +271,16 @@ export default function VideoPostUploadForm() {
             </label>
             {thumbnail && <p className="text-xs text-green-800">Cover ready: {thumbnail.name}</p>}
             <label className="block text-sm font-semibold text-slate-700">Add Sound / Audio from Device (optional)
-              <input type="file" accept="audio/*,video/*" onChange={(event) => setAudio(event.target.files?.[0] ?? null)}
+              <input type="file" accept="audio/*,video/*" onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                if (file && file.size > MAX_VIDEO_UPLOAD_BYTES) {
+                  setAudio(null);
+                  setError("Each video or audio upload must be no larger than 50 MB.");
+                  return;
+                }
+                setAudio(file);
+                setError("");
+              }}
                 className="mt-2 block w-full text-sm file:mr-3 file:border-0 file:bg-amber-100 file:px-4 file:py-2 file:font-bold" />
               {audio && <span className="mt-1 block text-xs font-normal text-slate-500">{audio.name}</span>}
             </label>

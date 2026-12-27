@@ -240,6 +240,7 @@ function NavbarContent() {
   const { searchQuery, setSearchQuery, filtersOpen, setFiltersOpen } = useMarketplaceUI();
   const [account, setAccount] = useState<AccountState | null>(null);
   const [accountError, setAccountError] = useState("");
+  const [unreadInboxCount, setUnreadInboxCount] = useState(0);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const { stallDrawerOpen, setStallDrawerOpen } = useNavigationDrawer();
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -303,6 +304,77 @@ function NavbarContent() {
     return () => {
       active = false;
       listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let listeningUserId: string | null | undefined;
+    let channel: ReturnType<typeof supabase.channel> | undefined;
+    let refreshTimer: number | undefined;
+
+    function stopListening() {
+      if (channel) {
+        void supabase.removeChannel(channel);
+        channel = undefined;
+      }
+      if (refreshTimer !== undefined) {
+        window.clearInterval(refreshTimer);
+        refreshTimer = undefined;
+      }
+    }
+
+    async function listenForInboxUpdates(userId: string | null) {
+      if (listeningUserId === userId) return;
+      listeningUserId = userId;
+      stopListening();
+      if (!active) return;
+      if (!userId) {
+        setUnreadInboxCount(0);
+        return;
+      }
+
+      const refreshCount = async () => {
+        const { data, error } = await supabase.rpc("get_inbox_unread_count");
+        if (error) throw error;
+        if (active && listeningUserId === userId) setUnreadInboxCount(Number(data ?? 0));
+      };
+      await refreshCount();
+      if (!active || listeningUserId !== userId) return;
+
+      const refreshAfterChange = () => {
+        void refreshCount().catch((loadError: unknown) => {
+          console.error("Could not refresh the inbox notification count:", loadError);
+        });
+      };
+      channel = supabase.channel(`inbox-notifications-${userId}-${crypto.randomUUID()}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "direct_messages" }, refreshAfterChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "market_interaction_events" }, refreshAfterChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "shop_follows" }, refreshAfterChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "profile_views" }, refreshAfterChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "inbox_notification_state" }, refreshAfterChange)
+        .subscribe();
+      refreshTimer = window.setInterval(refreshAfterChange, 30_000);
+    }
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      queueMicrotask(() => {
+        void listenForInboxUpdates(session?.user.id ?? null).catch((loadError: unknown) => {
+          if (active) console.error("Could not load inbox notifications:", loadError);
+        });
+      });
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (error) throw error;
+      return listenForInboxUpdates(data.session?.user.id ?? null);
+    }).catch((loadError: unknown) => {
+      if (active) console.error("Could not load inbox notifications:", loadError);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+      stopListening();
     };
   }, []);
 
@@ -400,10 +472,21 @@ function NavbarContent() {
             <div className={`${isFyp ? "flex items-center gap-2" : "order-2 flex items-center gap-2 justify-self-end lg:order-3"}`}>
               <Link
                 href="/chat"
-                aria-label="Open messages"
-                className="inline-flex h-10 w-10 items-center justify-center border border-white/30 text-white transition hover:border-amber-400 hover:text-amber-300"
+                aria-label={unreadInboxCount > 0
+                  ? `Inbox, ${unreadInboxCount} unread messages and notifications`
+                  : "Inbox"}
+                className="relative inline-flex h-10 items-center justify-center gap-2 border border-white/30 px-2 text-white transition hover:border-amber-400 hover:text-amber-300 sm:px-3"
               >
                 <MessageCircle aria-hidden="true" className="h-5 w-5" />
+                <span className="text-sm font-bold">Inbox</span>
+                {unreadInboxCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#F59E0B] bg-red-600 px-1 text-[10px] font-black leading-none text-white"
+                  >
+                    {unreadInboxCount > 99 ? "99+" : unreadInboxCount}
+                  </span>
+                )}
               </Link>
               <div ref={accountMenuRef} className="relative">
               <button

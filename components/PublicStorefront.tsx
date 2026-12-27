@@ -152,6 +152,12 @@ export default function PublicStorefront({ slug }: { slug: string }) {
         setLoading(false);
         return;
       }
+      if (authData.session?.user && !ownerView) {
+        const { error: viewError } = await supabase.rpc("record_profile_view", {
+          p_profile_id: data.owner_id,
+        });
+        if (viewError) console.error("Could not record this storefront view:", viewError.message);
+      }
 
       const productsQuery = supabase
         .from("products")

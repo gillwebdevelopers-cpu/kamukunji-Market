@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Send } from "lucide-react";
+import { Activity as ActivityIcon, Eye, MessageCircle, Search, Send, UsersRound } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 type Message = {
@@ -33,11 +33,14 @@ type Activity = {
   product_title: string;
 };
 
+type ProfileView = { id: string; viewer_id: string; viewed_at: string };
+type ActivitySection = "followers" | "viewers" | "activity" | null;
+
 const activityActions = new Set(["like", "share", "favorite", "comment", "follow"]);
 
 function RoleBadge({ role }: { role: string }) {
   return (
-    <span className="inline-flex rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-900">
+    <span className="inline-flex rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-[#0B192C]">
       {role === "buyer" ? "Buyer" : "Seller"}
     </span>
   );
@@ -59,10 +62,14 @@ export default function ChatInbox() {
   const requestedContact = searchParams.get("to") ?? "";
   const requestedName = searchParams.get("name") ?? "";
   const [userId, setUserId] = useState("");
+  const [role, setRole] = useState("buyer");
   const [messages, setMessages] = useState<Message[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [relatedContacts, setRelatedContacts] = useState<Contact[]>([]);
   const [suggestedContacts, setSuggestedContacts] = useState<Contact[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
+  const [profileViews, setProfileViews] = useState<ProfileView[]>([]);
+  const [selectedActivitySection, setSelectedActivitySection] = useState<ActivitySection>(null);
   const [activeContact, setActiveContact] = useState("");
   const [directorySearch, setDirectorySearch] = useState("");
   const [searchResults, setSearchResults] = useState<Contact[]>([]);
@@ -83,11 +90,12 @@ export default function ChatInbox() {
       rows.push(...((messageData ?? []) as Message[]));
       if ((messageData ?? []).length < 1000) break;
     }
-    const contactIds = [...new Set(rows.map((message) =>
+    const historyContactIds = [...new Set(rows.map((message) =>
       message.sender_id === currentUserId ? message.recipient_id : message.sender_id,
     ))];
-    if (requestedContact && requestedContact !== currentUserId && !contactIds.includes(requestedContact)) {
-      contactIds.push(requestedContact);
+    const profileIds = [...historyContactIds];
+    if (requestedContact && requestedContact !== currentUserId && !profileIds.includes(requestedContact)) {
+      profileIds.push(requestedContact);
     }
 
     const [
@@ -95,10 +103,10 @@ export default function ChatInbox() {
       { data: profileData, error: profileError },
     ] = await Promise.all([
       supabase.rpc("get_message_suggestions"),
-      contactIds.length
+      profileIds.length
         ? supabase.from("public_profile_directory")
           .select("id,full_name,role,avatar_url,follower_count,following_count")
-          .in("id", contactIds)
+          .in("id", profileIds)
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (profileError) throw profileError;
@@ -114,13 +122,17 @@ export default function ChatInbox() {
     const suggested = ((suggestionData ?? []) as Contact[]).slice(0, 20);
     const profileRows = (profileData ?? []) as Contact[];
     setSuggestedContacts(suggested);
-    setContacts(profileRows);
+    setContacts(profileRows.filter((contact) => historyContactIds.includes(contact.id)));
+    setRelatedContacts((current) => [
+      ...current,
+      ...profileRows.filter((contact) => !historyContactIds.includes(contact.id)),
+    ].filter((contact, index, list) => list.findIndex((item) => item.id === contact.id) === index));
     setMessages(rows);
     setError("");
     setActiveContact((current) =>
-      requestedContact && contactIds.includes(requestedContact)
+      requestedContact && profileRows.some((contact) => contact.id === requestedContact)
         ? requestedContact
-        : contactIds.includes(current) ? current : contactIds[0] ?? "",
+        : historyContactIds.includes(current) ? current : historyContactIds[0] ?? "",
     );
 
   }, [requestedContact]);
@@ -148,13 +160,33 @@ export default function ChatInbox() {
       });
   }, [activeContact, messages, userId]);
 
-  const loadActivity = useCallback(async (currentUserId: string) => {
-    const { data: ownedShops, error: shopsError } = await supabase.from("shops")
-      .select("id").eq("owner_id", currentUserId);
+  const loadActivity = useCallback(async (currentUserId: string, currentRole: string) => {
+    const [
+      { data: viewRows, error: viewsError },
+      { data: ownedShops, error: shopsError },
+    ] = await Promise.all([
+      supabase.from("profile_views").select("id,viewer_id,viewed_at")
+        .eq("profile_id", currentUserId).order("viewed_at", { ascending: false }).limit(20),
+      currentRole === "buyer"
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from("shops").select("id").eq("owner_id", currentUserId),
+    ]);
+    if (viewsError) throw viewsError;
     if (shopsError) throw shopsError;
+    const views = (viewRows ?? []) as ProfileView[];
+    setProfileViews(views);
     const shopIds = (ownedShops ?? []).map((shop) => shop.id);
     if (!shopIds.length) {
       setActivity([]);
+      const { data: viewerProfiles, error: viewerError } = views.length
+        ? await supabase.from("public_profile_directory")
+          .select("id,full_name,role,avatar_url,follower_count,following_count")
+          .in("id", views.map((view) => view.viewer_id))
+        : { data: [], error: null };
+      if (viewerError) throw viewerError;
+      setRelatedContacts([
+        ...((viewerProfiles ?? []) as Contact[]),
+      ].filter((contact, index, list) => list.findIndex((item) => item.id === contact.id) === index));
       return;
     }
 
@@ -177,6 +209,7 @@ export default function ChatInbox() {
     const peopleIds = [...new Set([
       ...(follows ?? []).map((follow) => follow.user_id),
       ...(interactions ?? []).map((event) => event.user_id),
+      ...views.map((view) => view.viewer_id),
     ])];
     const { data: people, error: peopleError } = peopleIds.length
       ? await supabase.from("public_profile_directory")
@@ -204,8 +237,7 @@ export default function ChatInbox() {
     ].filter((event) => activityActions.has(event.action))
       .sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 30);
     const peopleById = new Map((people ?? []).map((person) => [person.id, person]));
-    setContacts((current) => [
-      ...current,
+    setRelatedContacts([
       ...peopleById.values(),
     ].filter((contact, index, list) => list.findIndex((item) => item.id === contact.id) === index));
     setActivity(events);
@@ -224,12 +256,34 @@ export default function ChatInbox() {
       }
       const id = data.session.user.id;
       setUserId(id);
-      await Promise.all([loadMessages(id), loadActivity(id)]);
+      const { data: profile, error: profileError } = await supabase.from("profiles")
+        .select("role").eq("id", id).maybeSingle();
+      if (profileError) throw profileError;
+      const currentRole = profile?.role ?? "buyer";
+      setRole(currentRole);
+      await Promise.all([loadMessages(id), loadActivity(id, currentRole)]);
+      const { error: seenError } = await supabase.rpc("mark_inbox_activity_seen");
+      if (seenError) throw seenError;
       if (!active) return;
       channel = supabase.channel(`direct-messages-${id}-${crypto.randomUUID()}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "direct_messages" }, () => {
           void loadMessages(id).catch((loadError: unknown) =>
             setError(loadError instanceof Error ? loadError.message : "Could not refresh messages."),
+          );
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "shop_follows" }, () => {
+          void loadActivity(id, currentRole).catch((loadError: unknown) =>
+            setError(loadError instanceof Error ? loadError.message : "Could not refresh inbox activity."),
+          );
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "market_interaction_events" }, () => {
+          void loadActivity(id, currentRole).catch((loadError: unknown) =>
+            setError(loadError instanceof Error ? loadError.message : "Could not refresh inbox activity."),
+          );
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "profile_views" }, () => {
+          void loadActivity(id, currentRole).catch((loadError: unknown) =>
+            setError(loadError instanceof Error ? loadError.message : "Could not refresh profile viewers."),
           );
         })
         .subscribe();
@@ -245,24 +299,34 @@ export default function ChatInbox() {
     };
   }, [loadActivity, loadMessages]);
 
-  const currentContact = contacts.find((contact) => contact.id === activeContact)
-    ?? suggestedContacts.find((contact) => contact.id === activeContact);
   const conversation = useMemo(() => messages.filter((message) =>
     (message.sender_id === userId && message.recipient_id === activeContact)
       || (message.sender_id === activeContact && message.recipient_id === userId),
   ), [activeContact, messages, userId]);
   const peopleById = new Map([
     ...contacts.map((contact) => [contact.id, contact] as const),
+    ...relatedContacts.map((contact) => [contact.id, contact] as const),
     ...suggestedContacts.map((contact) => [contact.id, contact] as const),
+    ...searchResults.map((contact) => [contact.id, contact] as const),
   ]);
+  const currentContact = peopleById.get(activeContact);
   const visibleAccounts = directorySearch.trim() ? searchResults : suggestedContacts;
   const unreadCountFor = (contactId: string) => messages.filter((message) =>
     message.sender_id === contactId && message.recipient_id === userId && !message.read_at,
   ).length;
   const followers = activity.filter((item) => item.action === "follow");
-  const storyContacts = [...suggestedContacts, ...contacts]
-    .filter((contact, index, all) => all.findIndex((item) => item.id === contact.id) === index)
-    .slice(0, 20);
+  const productActivity = activity.filter((item) => item.action !== "follow");
+  const isSeller = role === "buyer_seller" || role === "super_admin";
+  const viewerCount = profileViews.length;
+  const inboxRows = isSeller
+    ? [
+      { key: "followers" as const, title: "New Followers", description: "People following your stall", count: followers.length, icon: UsersRound },
+      { key: "viewers" as const, title: "Stall Viewers", description: "People who visited your storefront", count: viewerCount, icon: Eye },
+      { key: "activity" as const, title: "Activity", description: "Likes, shares, and comments", count: productActivity.length, icon: ActivityIcon },
+    ]
+    : [
+      { key: "viewers" as const, title: "Profile Viewers", description: "People who visited your profile", count: viewerCount, icon: Eye },
+    ];
 
   async function searchAccounts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -303,10 +367,10 @@ export default function ChatInbox() {
 
   if (!userId && !loading) {
     return (
-      <main className="min-h-[65vh] px-4 py-12 pb-24">
-        <section className="mx-auto max-w-xl border border-slate-200 bg-white p-7 text-center">
+      <main className="min-h-[65vh] bg-[#0B192C] px-4 py-12 pb-24">
+        <section className="mx-auto max-w-xl border border-[#F59E0B] bg-white p-7 text-center">
           <h1 className="text-2xl font-bold text-[#0B192C]">Sign in to open your inbox</h1>
-          <p className="mt-2 text-sm text-slate-600">Message any Kamukunji Market account and keep your conversation history.</p>
+          <p className="mt-2 text-sm text-[#0B192C]/70">Message any Kamukunji Market account and keep your conversation history.</p>
           <Link href={`/login?next=${encodeURIComponent(`/chat${requestedContact ? `?to=${requestedContact}` : ""}`)}`} className="mt-5 inline-block bg-[#0B192C] px-5 py-3 font-semibold text-white">Sign in</Link>
         </section>
       </main>
@@ -317,104 +381,140 @@ export default function ChatInbox() {
     <main className="min-h-[65vh] bg-[#0B192C] px-3 py-6 pb-24 text-white sm:px-6">
       <div className="mx-auto max-w-6xl">
         <h1 className="mb-1 text-2xl font-black text-white">Inbox</h1>
-        <p className="mb-4 text-sm text-amber-200">Messages, followers, and the latest stall interactions.</p>
-        {error && <p role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-950 px-4 py-2 text-sm text-red-100">{error}</p>}
+        <p className="mb-4 text-sm text-white/70">Messages and account activity, all in one place.</p>
+        {error && <p role="alert" className="mb-4 rounded-lg border border-[#F59E0B] bg-[#F59E0B] px-4 py-2 text-sm font-medium text-[#0B192C]">{error}</p>}
 
-        <section className="mb-4 rounded-xl border border-white/15 bg-[#142640] p-4">
-          <h2 className="text-sm font-bold text-white">What&apos;s good?</h2>
-          <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
-            {storyContacts.map((contact) => (
-              <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
-                className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
-                <span className={`rounded-full p-[3px] ${activeContact === contact.id ? "bg-amber-400" : "bg-gradient-to-tr from-pink-500 via-amber-400 to-purple-500"}`}>
-                  <span className="block rounded-full bg-[#0B192C] p-[2px]"><ContactAvatar contact={contact} /></span>
-                </span>
-                <span className="w-full truncate text-[10px] text-white/80">{contact.full_name || "Kamukunji"}</span>
-              </button>
-            ))}
-            {storyContacts.length === 0 && <p className="text-xs text-white/60">Active stalls and contacts will appear here.</p>}
-          </div>
+        <section aria-label="Inbox activity" className="mb-4 overflow-hidden rounded-xl border border-[#F59E0B] bg-[#0B192C]">
+          {inboxRows.map(({ key, title, description, count, icon: Icon }) => (
+            <button key={key} type="button"
+              aria-expanded={selectedActivitySection === key}
+              onClick={() => setSelectedActivitySection((current) => current === key ? null : key)}
+              className="flex w-full items-center gap-3 border-b border-white/15 px-4 py-3 text-left last:border-b-0 hover:bg-white/10">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#F59E0B] text-[#F59E0B]">
+                <Icon aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-white">{title}</span>
+                <span className="block truncate text-xs text-white/65">{description}</span>
+              </span>
+              <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#F59E0B] px-2 text-xs font-black text-[#0B192C]">
+                {count}
+              </span>
+            </button>
+          ))}
         </section>
 
-        <section className="mb-4 grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-rose-400 p-4 text-white shadow-lg">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-white/80">New Followers</p>
-                <h2 className="mt-1 text-lg font-black">{followers.length} recent follow{followers.length === 1 ? "" : "s"}</h2>
-              </div>
-              <span className="text-3xl" aria-hidden="true">♡</span>
-            </div>
-            {followers.slice(0, 3).map((item) => (
-              <p key={item.id} className="mt-2 truncate text-xs text-white/90">
-                <strong>{peopleById.get(item.user_id)?.full_name || "A member"}</strong> followed your stall
-              </p>
-            ))}
-            {!followers.length && <p className="mt-2 text-xs text-white/80">New stall followers will show here.</p>}
-          </div>
-          <div className="rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 p-4 text-[#0B192C] shadow-lg">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#0B192C]/70">Activity &amp; Interactions</p>
-                <h2 className="mt-1 text-lg font-black">{activity.length} recent actions</h2>
-              </div>
-              <span className="text-3xl" aria-hidden="true">✦</span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold">
-              {(["like", "share", "favorite", "comment", "follow"] as const).map((action) => (
-                <span key={action}>{action === "like" ? "Likes" : action === "share" ? "Shares" : action === "favorite" ? "Favorites" : action === "comment" ? "Comments" : "Follows"} {activity.filter((item) => item.action === action).length}</span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="mb-4 rounded-xl border border-white/15 bg-[#142640] p-4">
-          <h2 className="text-sm font-bold text-amber-300">Top 20 Accounts</h2>
-          <p className="mt-1 text-xs text-white/65">Find buyers and sellers to start a direct conversation.</p>
-            <form onSubmit={(event) => void searchAccounts(event)} className="mt-2 flex gap-2">
-              <label className="sr-only" htmlFor="account-search">Find an account</label>
-              <input id="account-search" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)}
-                placeholder="Find any account by name" className="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#0B192C] px-3 py-2 text-sm text-white placeholder:text-white/45" />
-              <button aria-label="Search accounts" className="rounded-lg bg-[#F59E0B] px-3 text-[#0B192C]"><Search className="h-4 w-4" /></button>
-            </form>
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {visibleAccounts.map((contact) => (
-                <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
-                  className={`flex min-w-48 shrink-0 items-center gap-2 rounded-lg border p-2 text-left ${activeContact === contact.id ? "border-amber-400 bg-[#0B192C]" : "border-white/15 bg-[#0B192C]"}`}>
-                  <ContactAvatar contact={contact} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-white">{contact.full_name || "Kamukunji member"}</span>
-                    <RoleBadge role={contact.role} />
-                  </span>
-                </button>
-              ))}
-              {visibleAccounts.length === 0 && directorySearch.trim() && (
-                <p className="py-3 text-xs text-white/60">No accounts match that name.</p>
+        {selectedActivitySection && (
+          <section aria-live="polite" className="mb-4 rounded-xl border border-[#F59E0B] bg-white p-4 text-[#0B192C]">
+            <h2 className="text-sm font-bold">
+              {selectedActivitySection === "followers" ? "New Followers"
+                : selectedActivitySection === "viewers" ? (isSeller ? "Stall Viewers" : "Profile Viewers")
+                  : "Activity"}
+            </h2>
+            <div className="mt-3 space-y-2">
+              {selectedActivitySection === "followers" && followers.map((item) => {
+                const person = peopleById.get(item.user_id);
+                return (
+                  <button key={item.id} type="button" onClick={() => person && setActiveContact(person.id)}
+                    className="flex w-full items-center gap-3 rounded-lg border border-[#0B192C]/15 p-2 text-left hover:border-[#F59E0B]">
+                    {person && <ContactAvatar contact={person} />}
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      <strong>{person?.full_name || "A member"}</strong> followed your stall
+                    </span>
+                    <time className="shrink-0 text-xs text-[#0B192C]/60">{new Date(item.created_at).toLocaleDateString()}</time>
+                  </button>
+                );
+              })}
+              {selectedActivitySection === "viewers" && profileViews.map((view) => {
+                const person = peopleById.get(view.viewer_id);
+                return (
+                  <button key={view.id} type="button" onClick={() => person && setActiveContact(person.id)}
+                    className="flex w-full items-center gap-3 rounded-lg border border-[#0B192C]/15 p-2 text-left hover:border-[#F59E0B]">
+                    {person && <ContactAvatar contact={person} />}
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      <strong>{person?.full_name || "A member"}</strong> viewed your {isSeller ? "stall" : "profile"}
+                    </span>
+                    <time className="shrink-0 text-xs text-[#0B192C]/60">{new Date(view.viewed_at).toLocaleDateString()}</time>
+                  </button>
+                );
+              })}
+              {selectedActivitySection === "activity" && productActivity.map((item) => {
+                const person = peopleById.get(item.user_id);
+                const actionLabel = item.action === "like" ? "liked" : item.action === "share" ? "shared" : item.action === "comment" ? "commented on" : "saved";
+                return (
+                  <button key={item.id} type="button" onClick={() => person && setActiveContact(person.id)}
+                    className="flex w-full items-center gap-3 rounded-lg border border-[#0B192C]/15 p-2 text-left hover:border-[#F59E0B]">
+                    {person && <ContactAvatar contact={person} />}
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      <strong>{person?.full_name || "A member"}</strong> {actionLabel} {item.product_title}
+                    </span>
+                    <time className="shrink-0 text-xs text-[#0B192C]/60">{new Date(item.created_at).toLocaleDateString()}</time>
+                  </button>
+                );
+              })}
+              {((selectedActivitySection === "followers" && !followers.length)
+                || (selectedActivitySection === "viewers" && !profileViews.length)
+                || (selectedActivitySection === "activity" && !productActivity.length)) && (
+                <p className="py-3 text-sm text-[#0B192C]/60">New activity will appear here.</p>
               )}
             </div>
+          </section>
+        )}
+
+        <section className="mb-4 rounded-xl border border-[#F59E0B] bg-[#0B192C] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#F59E0B]">Suggested to Chat</h2>
+              <p className="mt-1 text-xs text-white/65">Start a conversation with suggested accounts or search for anyone.</p>
+            </div>
+            <form onSubmit={(event) => void searchAccounts(event)} className="flex min-w-[16rem] flex-1 gap-2 sm:max-w-sm">
+              <label className="sr-only" htmlFor="account-search">Find an account</label>
+              <input id="account-search" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)}
+                placeholder="Search any account by name" className="min-w-0 flex-1 rounded-lg border border-white/25 bg-[#0B192C] px-3 py-2 text-sm text-white placeholder:text-white/45" />
+              <button aria-label="Search accounts" className="rounded-lg bg-[#F59E0B] px-3 text-[#0B192C]"><Search aria-hidden="true" className="h-4 w-4" /></button>
+            </form>
+          </div>
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            {visibleAccounts.map((contact) => (
+              <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
+                className={`flex min-w-48 shrink-0 items-center gap-2 rounded-lg border p-2 text-left ${activeContact === contact.id ? "border-[#F59E0B] bg-white/10" : "border-white/15 bg-[#0B192C]"}`}>
+                <ContactAvatar contact={contact} />
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold text-white">{contact.full_name || "Kamukunji member"}</span>
+                  <RoleBadge role={contact.role} />
+                </span>
+              </button>
+            ))}
+            {visibleAccounts.length === 0 && directorySearch.trim() && (
+              <p className="py-3 text-xs text-white/60">No accounts match that name.</p>
+            )}
+          </div>
         </section>
 
-        <section className="grid min-h-[58vh] overflow-hidden rounded-xl border border-white/15 bg-white md:grid-cols-[19rem_1fr]">
-          <aside className="border-b border-slate-200 bg-[#f4f6fa] p-4 md:border-b-0 md:border-r">
-            <h2 className="font-bold text-[#0B192C]">Direct Messages</h2>
+        <section className="grid min-h-[58vh] overflow-hidden rounded-xl border border-[#F59E0B] bg-white md:grid-cols-[19rem_1fr]">
+          <aside className="border-b border-[#0B192C]/15 bg-white p-4 md:border-b-0 md:border-r">
+            <h2 className="flex items-center gap-2 font-bold text-[#0B192C]">
+              <MessageCircle aria-hidden="true" className="h-4 w-4 text-[#F59E0B]" />
+              Chats
+            </h2>
             <div className="mt-3 max-h-[55vh] space-y-1 overflow-y-auto">
               {contacts.map((contact) => (
                 <button key={contact.id} type="button" onClick={() => setActiveContact(contact.id)}
-                  className={`flex w-full items-center gap-3 border px-3 py-3 text-left ${contact.id === activeContact ? "border-[#0B192C] bg-white" : "border-transparent hover:bg-white"}`}>
+                  className={`flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-left ${contact.id === activeContact ? "border-[#F59E0B] bg-[#0B192C]/5" : "border-transparent hover:bg-[#0B192C]/5"}`}>
                   <ContactAvatar contact={contact} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-[#0B192C]">{contact.full_name || "Kamukunji member"}</span>
                     <RoleBadge role={contact.role} />
-                    <span className="mt-1 block text-[10px] text-slate-500">{contact.follower_count} followers · {contact.following_count} following</span>
+                    <span className="mt-1 block text-[10px] text-[#0B192C]/60">{contact.follower_count} followers · {contact.following_count} following</span>
                   </span>
                   {unreadCountFor(contact.id) > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-black text-[#0B192C]">{unreadCountFor(contact.id)}</span>}
                 </button>
               ))}
-              {contacts.length === 0 && <p className="mt-4 text-sm text-slate-500">Choose any suggested account to start a conversation.</p>}
+              {contacts.length === 0 && <p className="mt-4 text-sm text-[#0B192C]/60">Your chat history will appear here.</p>}
             </div>
           </aside>
           <div className="flex min-h-[55vh] flex-col">
-            <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+            <header className="flex items-center gap-3 border-b border-[#0B192C]/15 px-4 py-3">
               {currentContact && <ContactAvatar contact={currentContact} />}
               <div>
                 <p className="font-semibold text-[#0B192C]">{currentContact?.full_name || requestedName || "Select an account"}</p>
@@ -422,18 +522,18 @@ export default function ChatInbox() {
               </div>
             </header>
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {loading ? <p className="text-sm text-slate-500">Loading messages…</p> : conversation.map((message) => (
+              {loading ? <p className="text-sm text-[#0B192C]/60">Loading messages…</p> : conversation.map((message) => (
                 <div key={message.id} className={`max-w-[85%] ${message.sender_id === userId ? "ml-auto" : ""}`}>
-                  <p className={`whitespace-pre-wrap px-3 py-2 text-sm ${message.sender_id === userId ? "bg-[#0B192C] text-white" : "bg-slate-100 text-slate-800"}`}>{message.body}</p>
-                  <time className="mt-1 block text-[10px] text-slate-400">{new Date(message.created_at).toLocaleString()}</time>
+                  <p className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${message.sender_id === userId ? "bg-[#0B192C] text-white" : "bg-[#F59E0B] text-[#0B192C]"}`}>{message.body}</p>
+                  <time className="mt-1 block text-[10px] text-[#0B192C]/55">{new Date(message.created_at).toLocaleString()}</time>
                 </div>
               ))}
             </div>
             {activeContact && (
-              <form onSubmit={(event) => void sendMessage(event)} className="flex gap-2 border-t border-slate-200 p-3">
+              <form onSubmit={(event) => void sendMessage(event)} className="flex gap-2 border-t border-[#0B192C]/15 p-3">
                 <label className="sr-only" htmlFor="chat-message">Message</label>
-                <input id="chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder="Write a message…" className="min-w-0 flex-1 border border-slate-300 px-3 py-2 text-sm" />
-                <button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="bg-[#F59E0B] px-4 text-[#0B192C] disabled:opacity-50"><Send className="h-4 w-4" /></button>
+                <input id="chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder="Write a message…" className="min-w-0 flex-1 rounded-lg border border-[#0B192C]/20 px-3 py-2 text-sm text-[#0B192C] placeholder:text-[#0B192C]/45" />
+                <button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="rounded-lg bg-[#F59E0B] px-4 text-[#0B192C] disabled:opacity-50"><Send aria-hidden="true" className="h-4 w-4" /></button>
               </form>
             )}
           </div>
