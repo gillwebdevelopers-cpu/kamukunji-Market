@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
-import { errorMessage } from "@/lib/paystack";
+import { errorMessage, PaystackRequestError } from "@/lib/paystack";
 import { ensurePaystackSubaccount } from "@/lib/paystack-subaccount";
 
 function isSameOrigin(request: Request) {
@@ -53,6 +53,9 @@ export async function POST(request: Request) {
     const subaccountCode = await ensurePaystackSubaccount(shopId);
     return Response.json({ subaccountCode }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: errorMessage(error) }, { status: 502 });
+    const status = error instanceof PaystackRequestError && error.paystackStatus === false
+      ? 400
+      : 502;
+    return Response.json({ error: errorMessage(error) }, { status });
   }
 }

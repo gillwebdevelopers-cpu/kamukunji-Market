@@ -58,6 +58,7 @@ export default function AdminDashboard() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [shops, setShops] = useState<AdminShop[]>([]);
   const [pendingPayouts, setPendingPayouts] = useState<PendingPayout[]>([]);
+  const [payoutStatuses, setPayoutStatuses] = useState<Record<string, string>>({});
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [freeShops, setFreeShops] = useState("0");
@@ -82,7 +83,7 @@ export default function AdminDashboard() {
     }
 
     async function loadAdminData() {
-      const [productResult, shopResult, settingsResult, payoutResult] = await Promise.all([
+      const [productResult, shopResult, settingsResult, payoutResult, payoutStatusResult] = await Promise.all([
         supabase
           .from("products")
           .select(
@@ -103,16 +104,23 @@ export default function AdminDashboard() {
           .select("shop_id,method,account,settlement_bank,status,updated_at")
           .in("status", ["pending", "processing"])
           .order("updated_at", { ascending: true }),
+        supabase
+          .from("shop_payout_details")
+          .select("shop_id,status"),
       ]);
       if (productResult.error) throw productResult.error;
       if (shopResult.error) throw shopResult.error;
       if (settingsResult.error) throw settingsResult.error;
       if (payoutResult.error) throw payoutResult.error;
+      if (payoutStatusResult.error) throw payoutStatusResult.error;
       if (!active) return;
 
       setProducts((productResult.data ?? []) as AdminProduct[]);
       setShops((shopResult.data ?? []) as AdminShop[]);
       setPendingPayouts((payoutResult.data ?? []) as PendingPayout[]);
+      setPayoutStatuses(Object.fromEntries(
+        (payoutStatusResult.data ?? []).map((payout) => [payout.shop_id, payout.status]),
+      ));
       const currentSettings = settingsResult.data as PlatformSettings;
       setSettings(currentSettings);
       setFreeShops(String(currentSettings.free_shops_remaining));
@@ -337,6 +345,7 @@ export default function AdminDashboard() {
       setShops((current) => current.map((shop) => shop.id === payout.shop_id
         ? { ...shop, paystack_subaccount_code: result.subaccountCode ?? null }
         : shop));
+      setPayoutStatuses((current) => ({ ...current, [payout.shop_id]: "approved" }));
       setNotice(`Paystack subaccount created for ${shopNames.get(payout.shop_id) ?? "shop"}.`);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not create the payout account.");
@@ -643,6 +652,20 @@ export default function AdminDashboard() {
                       <Link href={`/shop/${shop.slug}`} className="text-sm text-[#176b45] hover:underline">
                         /shop/{shop.slug}
                       </Link>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          payoutStatuses[shop.id] === "approved"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-900"
+                        }`}>
+                          Payout {payoutStatuses[shop.id] ?? "not submitted"}
+                        </span>
+                        {shop.paystack_subaccount_code && (
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                            {shop.paystack_subaccount_code}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button

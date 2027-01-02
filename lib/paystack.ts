@@ -10,6 +10,17 @@ function getSecretKey() {
   return secretKey;
 }
 
+export class PaystackRequestError extends Error {
+  constructor(
+    message: string,
+    readonly httpStatus: number,
+    readonly paystackStatus: boolean | null,
+  ) {
+    super(message);
+    this.name = "PaystackRequestError";
+  }
+}
+
 export async function paystackRequest<T>(
   path: string,
   options: { method?: "GET" | "POST"; body?: Record<string, unknown> } = {},
@@ -37,10 +48,12 @@ export async function paystackRequest<T>(
     || result.status !== true
     || (!isRecord(result.data) && !Array.isArray(result.data))
   ) {
-    throw new Error(
+    throw new PaystackRequestError(
       typeof result.message === "string"
         ? result.message
         : "Paystack could not complete the request.",
+      response.status,
+      typeof result.status === "boolean" ? result.status : null,
     );
   }
   return result.data as T;

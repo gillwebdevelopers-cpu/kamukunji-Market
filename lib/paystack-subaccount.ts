@@ -16,7 +16,7 @@ type SubaccountResult = {
 function normalizePayout(details: PayoutDetails) {
   const account = details.account.replace(/[\s-]/g, "");
   if (details.method === "mobile_money") {
-    const phone = account.replace(/^\+/, "");
+    const phone = account.replace(/\D/g, "");
     if (!/^(?:254|0)[17]\d{8}$/.test(phone)) {
       throw new Error("Enter a valid Kenyan M-Pesa or Pochi phone number.");
     }
